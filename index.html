@@ -1,0 +1,1818 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Recomposição de Margem</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js" crossorigin="anonymous"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+
+  :root{
+    --paper:#EEF1EC;
+    --paper-2:#E5E9E1;
+    --card:#F7F8F5;
+    --ink:#16211F;
+    --ink-soft:#516058;
+    --line:#C6D0C4;
+    --line-soft:#DAE1D6;
+    --info:#2E4C6D;
+    --info-soft:#DCE5EC;
+    --ok:#1F6E5C;
+    --ok-soft:#DCEBE5;
+    --pending:#B8862E;
+    --pending-soft:#F2E7D2;
+    --reject:#9B3A34;
+    --reject-soft:#F1DEDC;
+    --neutral:#5B6763;
+    --neutral-soft:#E4E7E2;
+    --btn-info:#2E4C6D;
+    --btn-reject:#9B3A34;
+  }
+  html[data-theme="dark"]{
+    --paper:#12181A;
+    --paper-2:#1B2422;
+    --card:#1F2926;
+    --ink:#E9EDE7;
+    --ink-soft:#95A39C;
+    --line:#3A4844;
+    --line-soft:#2C3835;
+    --info:#7FB0D6;
+    --info-soft:#20323F;
+    --ok:#57C4A2;
+    --ok-soft:#1B3730;
+    --pending:#E3B15F;
+    --pending-soft:#3B2E18;
+    --reject:#E5837A;
+    --reject-soft:#3B211E;
+    --neutral:#95A39C;
+    --neutral-soft:#26302D;
+    --btn-info:#3E6E92;
+    --btn-reject:#B0453D;
+  }
+  html, body{transition:background-color .2s ease, color .2s ease;}
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 80px;}
+
+  header.top{
+    display:flex;justify-content:space-between;align-items:flex-end;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:18px;margin-bottom:22px;flex-wrap:wrap;gap:14px;
+  }
+  .brand-eyebrow{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.14em;
+    text-transform:uppercase;color:var(--ink-soft);margin:0 0 6px;
+  }
+  h1{
+    font-family:'Fraunces',serif;font-weight:600;font-size:32px;margin:0;
+    letter-spacing:-.01em;
+  }
+  .subtitle{color:var(--ink-soft);font-size:14px;margin-top:6px;max-width:520px;}
+  .top-actions{display:flex;gap:10px;flex-wrap:wrap;}
+
+  button{
+    font-family:'Inter',sans-serif;font-weight:600;font-size:13px;
+    border-radius:7px;border:1.5px solid var(--ink);background:var(--card);
+    color:var(--ink);padding:9px 14px;cursor:pointer;transition:all .12s ease;
+  }
+  button:hover{background:var(--ink);color:var(--paper);}
+  button.primary{background:var(--btn-info);border-color:var(--btn-info);color:#fff;}
+  button.primary:hover{filter:brightness(1.15);}
+  button.ghost{border-color:var(--line);}
+  button.ghost:hover{background:var(--btn-reject);border-color:var(--btn-reject);color:#fff;}
+  button.small{padding:5px 9px;font-size:12px;border-radius:6px;}
+  .view-switch{display:flex;gap:6px;margin-bottom:18px;border-bottom:1.5px solid var(--line);padding-bottom:0;}
+  .view-btn{
+    font-family:'IBM Plex Mono',monospace;font-size:12.5px;font-weight:600;letter-spacing:.03em;
+    padding:9px 18px;border:none;border-bottom:2.5px solid transparent;border-radius:0;
+    background:transparent;color:var(--ink-soft);cursor:pointer;
+  }
+  .view-btn:hover{background:var(--paper-2);color:var(--ink);}
+  .view-btn.active{color:var(--ink);border-bottom-color:var(--info);}
+
+  .kpi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:22px;}
+  .kpi-card{
+    background:var(--card);border:1.5px solid var(--ink);border-radius:10px;padding:14px 16px;
+  }
+  .kpi-card label{
+    display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;
+    text-transform:uppercase;color:var(--ink-soft);margin-bottom:6px;
+  }
+  .kpi-card .kpi-val{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:700;}
+  .kpi-card .kpi-sub{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);margin-top:2px;}
+
+  .dash-row{display:grid;grid-template-columns:1.3fr 1fr;gap:18px;margin-bottom:18px;}
+  @media (max-width:820px){.dash-row{grid-template-columns:1fr;}}
+  .dash-card{
+    background:var(--card);border:1.5px solid var(--ink);border-radius:12px;padding:18px 20px;
+  }
+  .dash-card h3{
+    font-family:'Fraunces',serif;font-size:16px;font-weight:600;margin:0 0 14px;color:var(--ink);
+  }
+  .legend{display:flex;flex-wrap:wrap;gap:10px 16px;margin-top:10px;font-family:'IBM Plex Mono',monospace;font-size:11px;}
+  .legend-item{display:flex;align-items:center;gap:6px;}
+  .legend-dot{width:9px;height:9px;border-radius:2px;display:inline-block;}
+  .dash-month-select{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;font-weight:600;padding:6px 10px;
+    border:1.5px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);cursor:pointer;
+  }
+
+  /* --- Dashboard (standalone) --- */
+  .kpi-label{display:block;font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:6px;}
+  .kpi-value{font-family:'IBM Plex Mono',monospace;font-size:20px;font-weight:700;color:var(--ink);}
+  .kpi-value.kpi-ok{color:var(--ok);}
+  .kpi-value.kpi-bad{color:var(--reject);}
+  .kpi-sub{display:block;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);margin-top:2px;}
+  .dash-controls{display:flex;flex-wrap:wrap;align-items:flex-end;gap:14px;margin-bottom:20px;}
+  .dash-controls .field{margin:0;}
+  .dash-controls .btn, .dash-controls button{margin-left:auto;}
+  .dash-panel{
+    background:var(--card);border:1.5px solid var(--ink);border-radius:12px;padding:18px 20px;margin-bottom:18px;
+  }
+  .dash-row .dash-panel{margin-bottom:0;}
+  .dash-panel-donut{display:flex;flex-direction:column;}
+  .panel-title{font-family:'Fraunces',serif;font-size:15px;font-weight:600;margin:0 0 14px;color:var(--ink);}
+  .donut-wrap{display:flex;align-items:center;justify-content:center;padding:10px 0;flex:1;}
+  .chart-empty{font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--ink-soft);padding:24px 4px;text-align:center;}
+  .trend-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;}
+  .trend-head .panel-title{margin:0;}
+  .gran-group{display:flex;gap:4px;flex-wrap:wrap;}
+  .gran-btn{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;font-weight:600;padding:5px 11px;
+    border:1.5px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink-soft);cursor:pointer;
+  }
+  .gran-btn:hover{border-color:var(--info);color:var(--ink);}
+  .gran-btn.active{background:var(--info);border-color:var(--info);color:#fff;}
+  .trend-range{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px;}
+  .trend-range .field{margin:0;}
+
+  .tab{
+    font-family:'IBM Plex Mono',monospace;font-size:12.5px;letter-spacing:.02em;
+    padding:8px 14px;border-radius:20px;border:1.5px solid var(--line);
+    background:var(--card);cursor:pointer;color:var(--ink-soft);
+  }
+  .tab.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+  .tab-add{
+    font-size:16px;line-height:1;padding:7px 12px;border-radius:20px;
+    border:1.5px dashed var(--line);background:transparent;color:var(--ink-soft);
+  }
+
+  .fund-card{
+    background:var(--card);border:1.5px solid var(--ink);border-radius:12px;
+    padding:20px 22px;margin-bottom:22px;
+  }
+  .alert-banner{
+    display:flex;align-items:flex-start;gap:10px;padding:10px 14px;border-radius:8px;
+    margin-bottom:14px;font-size:12.5px;font-weight:600;line-height:1.5;
+  }
+  .alert-banner .alert-icon{font-size:15px;line-height:1;}
+  .alert-warn{background:var(--pending-soft);color:var(--pending);border:1.5px solid var(--pending);}
+  .alert-bad{background:var(--reject-soft);color:var(--reject);border:1.5px solid var(--reject);}
+  .stalled-link{
+    border:none;background:transparent;color:inherit;font-weight:700;text-decoration:underline;
+    cursor:pointer;padding:0;font-family:'IBM Plex Mono',monospace;font-size:inherit;
+  }
+  .stalled-link:hover{opacity:.7;}
+  .fund-head{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;align-items:flex-start;}
+  .fund-name-row{display:flex;align-items:center;gap:10px;}
+  input.fund-name{
+    font-family:'Fraunces',serif;font-size:22px;font-weight:600;border:none;
+    background:transparent;color:var(--ink);border-bottom:1.5px dashed transparent;
+    padding:2px 0;width:auto;min-width:120px;
+  }
+  input.fund-name:hover, input.fund-name:focus{border-bottom-color:var(--line);outline:none;}
+
+  .stat-row{display:flex;gap:26px;flex-wrap:wrap;margin-top:14px;}
+  .stat{min-width:150px;}
+  .stat label{
+    display:block;font-family:'IBM Plex Mono',monospace;font-size:10.5px;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--ink-soft);margin-bottom:4px;
+  }
+  .stat .val{font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:600;}
+  .stat input.budget-input{
+    font-family:'IBM Plex Mono',monospace;font-size:19px;font-weight:600;
+    border:none;border-bottom:1.5px dashed var(--line);background:transparent;
+    color:var(--ink);width:150px;padding:0 0 2px;
+  }
+  .stat input#budget-input{width:190px;font-size:17px;}
+  .stat input.budget-input:focus{outline:none;border-bottom-color:var(--info);}
+  .val.saldo-ok{color:var(--ok);}
+  .val.saldo-warn{color:var(--pending);}
+  .val.saldo-bad{color:var(--reject);}
+
+  .gauge-wrap{margin-top:16px;}
+  .gauge-track{
+    height:14px;border-radius:7px;background:var(--paper-2);
+    border:1px solid var(--line);overflow:hidden;position:relative;
+  }
+  .gauge-fill{height:100%;border-radius:7px 0 0 7px;transition:width .25s ease;}
+  .gauge-caption{
+    display:flex;justify-content:space-between;margin-top:5px;
+    font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--ink-soft);
+  }
+  .form-card{
+    background:var(--paper-2);border:1px solid var(--line);border-radius:10px;
+    padding:16px 18px;margin-bottom:18px;
+  }
+  .form-title{
+    font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.1em;
+    text-transform:uppercase;color:var(--ink-soft);margin:0 0 12px;
+  }
+  .form-grid{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+    gap:10px;align-items:end;
+  }
+  .field label{
+    display:block;font-size:11px;color:var(--ink-soft);margin-bottom:4px;
+    font-weight:500;
+  }
+  .field input{
+    width:100%;padding:8px 9px;border:1.5px solid var(--line);border-radius:6px;
+    font-family:'IBM Plex Mono',monospace;font-size:13px;background:var(--card);color:var(--ink);
+  }
+  .field input:focus{outline:none;border-color:var(--info);}
+  .form-actions{margin-top:12px;display:flex;gap:8px;}
+
+  .table-scroll{overflow-x:auto;border:1.5px solid var(--ink);border-radius:10px;}
+  table{width:100%;border-collapse:collapse;table-layout:fixed;background:var(--card);}
+  thead th{
+    font-family:'IBM Plex Mono',monospace;font-size:9.5px;letter-spacing:.04em;
+    text-transform:uppercase;color:var(--ink-soft);text-align:center;
+    padding:9px 6px;background:var(--paper-2);border-bottom:1.5px solid var(--ink);
+    white-space:normal;position:sticky;top:0;line-height:1.3;vertical-align:bottom;
+  }
+  tbody td{
+    padding:6px 8px;border-bottom:1px solid var(--line-soft);
+    font-family:'IBM Plex Mono',monospace;font-size:12px;white-space:nowrap;
+    overflow:hidden;
+  }
+  tbody tr:hover{background:var(--paper-2);}
+  tbody input, tbody select{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;border:1px solid transparent;
+    background:transparent;color:var(--ink);width:100%;padding:3px 3px;border-radius:4px;
+    box-sizing:border-box;
+  }
+  tbody input:hover, tbody select:hover{border-color:var(--line);}
+  tbody input:focus, tbody select:focus{outline:none;border-color:var(--info);background:var(--card);}
+  td.computed{background:var(--info-soft);color:var(--info);font-weight:600;text-align:right;}
+  input[data-type="currency"], input[data-type="percent"]{font-size:10.5px !important;text-align:right;}
+  input.mc-atual-input{background:var(--info-soft) !important;color:var(--info);font-weight:600;border-radius:4px;}
+  .cell-month-tag{font-size:9px;color:var(--ink-soft);margin-top:1px;letter-spacing:.02em;}
+  tfoot td{
+    font-family:'IBM Plex Mono',monospace;font-weight:700;font-size:10px;
+    padding:8px 4px;border-top:2px solid var(--ink);background:var(--paper-2);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;
+  }
+  #tot-label-cell{text-align:left;font-weight:600;color:var(--ink-soft);text-transform:none;letter-spacing:0;font-size:10.5px;}
+  .total-filter-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+  .filter-select{
+    font-family:'IBM Plex Mono',monospace;font-size:11.5px;font-weight:600;
+    padding:6px 8px;border:1.5px solid var(--line);border-radius:6px;
+    background:var(--card);color:var(--ink);cursor:pointer;max-width:170px;
+  }
+  .filter-select:hover{border-color:var(--info);}
+  .filter-select:focus{outline:none;border-color:var(--info);}
+
+  .stamp{
+    display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:10.5px;
+    font-weight:600;letter-spacing:.06em;text-transform:uppercase;
+    padding:4px 9px;border-radius:4px;border:1.5px solid currentColor;
+    transform:rotate(-3deg);
+  }
+  select.status-select{
+    -webkit-appearance:none;appearance:none;text-align:center;font-weight:600;
+    letter-spacing:.03em;text-transform:uppercase;font-size:9.5px !important;
+    border-radius:4px !important;border:1.5px solid currentColor !important;
+    padding:4px 3px !important;cursor:pointer;overflow:hidden;text-overflow:ellipsis;
+  }
+  .st-OK{color:var(--ok);background:var(--ok-soft);}
+  .st-EM_PROCESSO{color:var(--info);background:var(--info-soft);}
+  .st-REPROVADA{color:var(--reject);background:var(--reject-soft);}
+  .st-REINICIADA{color:var(--pending);background:var(--pending-soft);}
+  .st-SUBSTITUIDA{color:var(--pending);background:var(--pending-soft);}
+  .st-EXPIRADO{color:var(--neutral);background:var(--neutral-soft);}
+  .st-CANCELADO{color:var(--neutral);background:var(--neutral-soft);}
+  .st-SEM_RECOMPOSICAO{color:var(--ink-soft);background:var(--paper-2);}
+
+  .row-del{
+    border:none;background:transparent;color:var(--ink-soft);cursor:pointer;
+    font-size:15px;padding:2px 6px;border-radius:5px;
+  }
+  .row-del:hover{background:var(--btn-reject);color:#fff;}
+  .row-log{
+    border:none;background:transparent;color:var(--ink-soft);cursor:pointer;
+    font-size:13px;padding:2px 5px;border-radius:5px;
+  }
+  .row-log:hover{background:var(--info-soft);color:var(--info);}
+
+  .modal-overlay{
+    display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:100;
+    align-items:center;justify-content:center;padding:20px;
+  }
+  .modal-box{
+    background:var(--card);border:1.5px solid var(--ink);border-radius:12px;
+    padding:20px 22px;max-width:480px;width:100%;max-height:70vh;overflow-y:auto;
+  }
+  .modal-box h3{font-family:'Fraunces',serif;font-size:16px;margin:0 0 14px;color:var(--ink);}
+  .log-entry{padding:8px 0;border-bottom:1px solid var(--line-soft);}
+  .log-entry:last-child{border-bottom:none;}
+  .log-when{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--ink-soft);margin-bottom:2px;}
+  .log-what{font-size:12.5px;color:var(--ink);}
+
+  .empty{padding:30px;text-align:center;color:var(--ink-soft);font-size:13px;}
+
+  .history-table-wrap{margin-top:6px;}
+  table.history-mini{width:100%;border-collapse:collapse;margin-top:4px;}
+  table.history-mini th{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.05em;
+    text-transform:uppercase;color:var(--ink-soft);text-align:left;padding:6px 8px;
+    border-bottom:1px solid var(--line);
+  }
+  table.history-mini td{
+    font-family:'IBM Plex Mono',monospace;font-size:12px;padding:6px 8px;
+    border-bottom:1px solid var(--line-soft);
+  }
+  table.history-mini tr.hist-current{background:var(--info-soft);}
+  tbody tr.row-hist{opacity:.62;}
+  tbody tr.row-hist:hover{opacity:1;}
+
+  footer.note{
+    margin-top:20px;font-size:12px;color:var(--ink-soft);line-height:1.6;
+    border-top:1px solid var(--line);padding-top:14px;
+  }
+  footer.note b{color:var(--ink);}
+  .toast{
+    position:fixed;bottom:24px;left:50%;transform:translateX(-50%);
+    background:var(--ink);color:var(--paper);padding:10px 18px;border-radius:8px;
+    font-size:13px;font-family:'IBM Plex Mono',monospace;opacity:0;pointer-events:none;
+    transition:opacity .2s ease;z-index:50;max-width:min(90vw,420px);
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center;
+  }
+  .toast.show{opacity:1;pointer-events:auto;}
+  .toast-action{
+    border:1.5px solid var(--paper);background:transparent;color:var(--paper);
+    border-radius:6px;padding:4px 10px;font-family:'IBM Plex Mono',monospace;
+    font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;
+  }
+  .toast-action:hover{background:var(--paper);color:var(--ink);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <p class="brand-eyebrow">Controle de verba &middot; recomposição de margem</p>
+      <h1>Simulador de Recomposição de Margem</h1>
+    </div>
+    <div class="top-actions">
+      <button class="ghost small" id="btn-backup-export" style="display:none;">💾 Backup JSON</button>
+      <button class="ghost small" id="btn-backup-import" style="display:none;">📂 Importar backup</button>
+      <input type="file" id="backup-file-input" accept=".json" style="display:none;">
+      <button class="ghost small" id="btn-theme-toggle">🌙 Modo escuro</button>
+    </div>
+  </header>
+
+  <div class="view-switch" id="view-switch">
+    <button class="view-btn active" data-view="verbas">Verbas</button>
+    <button class="view-btn" data-view="dashboard">Dashboard</button>
+  </div>
+
+  <div id="verbas-view">
+    <div class="tabs" id="tabs"></div>
+    <div id="fund-area"></div>
+  </div>
+
+  <div id="dashboard-view" style="display:none;"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="log-modal-overlay" onclick="if(event.target===this) hideChangeLogModal();">
+  <div class="modal-box">
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3 id="log-modal-title">Histórico</h3>
+      <button class="ghost small" onclick="hideChangeLogModal()">Fechar</button>
+    </div>
+    <div id="log-modal-body"></div>
+  </div>
+</div>
+
+<script>
+const EMBEDDED_SEED = {"funds":[{"name":"Verba Anibal","budgets":{"2026-09":0},"currentMonth":"2026-09","entries":[{"ci":"655011","cliente":"5835446","data":"2026-03-18","negociacao":"95950","valorPedido":45000.0,"receitaLiquida":39204.0,"valorMC":132.0,"mcRecomposta":0.02,"status":"OK","mes":"2026-03"},{"ci":"","cliente":"10418510","data":"2026-03-19","negociacao":"96306","valorPedido":851880.0,"receitaLiquida":742157.86,"valorMC":1320.0,"mcRecomposta":0.02,"status":"REPROVADA","mes":"2026-03"},{"ci":"","cliente":"8811977","data":"2026-03-19","negociacao":"96259","valorPedido":90712.44,"receitaLiquida":79028.68,"valorMC":5843.88,"mcRecomposta":0.0739,"status":"EXPIRADO","mes":"2026-03"},{"ci":"655011","cliente":"8809731","data":"2026-03-20","negociacao":"96682","valorPedido":548042.8,"receitaLiquida":477454.89,"valorMC":52520.04,"mcRecomposta":0.02,"status":"OK","mes":"2026-03"},{"ci":"","cliente":"8809731","data":"2026-03-20","negociacao":"96449","valorPedido":340752.0,"receitaLiquida":296863.14,"valorMC":528.0,"mcRecomposta":0.02,"status":"EXPIRADO","mes":"2026-03"},{"ci":"","cliente":"1849238","data":"2026-03-24","negociacao":"97141","valorPedido":845760.0,"receitaLiquida":675423.94,"valorMC":17280.0,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-03"},{"ci":"","cliente":"993128","data":"2026-03-26","negociacao":"97374","valorPedido":324240.0,"receitaLiquida":261880.54,"valorMC":13.18,"mcRecomposta":0.02,"status":"REPROVADA","mes":"2026-03"},{"ci":"655011","cliente":"7704160","data":"2026-03-26","negociacao":"97472","valorPedido":247068.72,"receitaLiquida":197174.55,"valorMC":8834.4,"mcRecomposta":0.0448,"status":"OK","mes":"2026-03"},{"ci":"","cliente":"952501","data":"2026-03-26","negociacao":"97369","valorPedido":357761.76,"receitaLiquida":239508.0,"valorMC":9917.4,"mcRecomposta":0.0548,"status":"SEM_RECOMPOSICAO","mes":"2026-03"},{"ci":"655011","cliente":"8610740","data":"2026-04-01","negociacao":"98420","valorPedido":1091664.0,"receitaLiquida":921337.12,"valorMC":18150.34,"mcRecomposta":0.07,"status":"OK","mes":"2026-03"},{"ci":"","cliente":"10570617","data":"2026-05-14","negociacao":"105226","valorPedido":1890000.0,"receitaLiquida":1757700.0,"valorMC":110250.0,"mcRecomposta":0.07,"status":"SEM_RECOMPOSICAO","mes":"2026-05"},{"ci":"","cliente":"7750766","data":"2026-05-19","negociacao":"106301","valorPedido":888570.0,"receitaLiquida":826370.1,"valorMC":37434.57,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-05"},{"ci":"","cliente":"7750766","data":"2026-05-20","negociacao":"106558","valorPedido":363909.12,"receitaLiquida":338435.48,"valorMC":15364.97,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-05"},{"ci":"","cliente":"8998074","data":"2026-05-21","negociacao":"107055","valorPedido":1461429.76,"receitaLiquida":1162782.57,"valorMC":56627.2,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-05"},{"ci":"661821","cliente":"10032250","data":"2026-05-22","negociacao":"107047/107287","valorPedido":371700.0,"receitaLiquida":313705.51,"valorMC":14838.27,"mcRecomposta":0.07,"status":"OK","mes":"2026-05"},{"ci":"661974","cliente":"990949","data":"2026-05-26","negociacao":"107312","valorPedido":691161.6,"receitaLiquida":608222.21,"valorMC":33513.04,"mcRecomposta":0.07,"status":"OK","mes":"2026-05"},{"ci":"","cliente":"8998074","data":"2026-05-27","negociacao":"107417","valorPedido":1431628.8,"receitaLiquida":1139080.5,"valorMC":34172.42,"mcRecomposta":0.05,"status":"EXPIRADO","mes":"2026-05"},{"ci":"","cliente":"8957007","data":"2026-06-08","negociacao":"110005","valorPedido":100018.2,"receitaLiquida":93016.93,"valorMC":2439.22,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"10429701","data":"2026-06-09","negociacao":"109808","valorPedido":424800.0,"receitaLiquida":396608.22,"valorMC":-3807.44,"mcRecomposta":0.05,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"949927","data":"2026-06-10","negociacao":"110272","valorPedido":146265.0,"receitaLiquida":136026.45,"valorMC":5929.64,"mcRecomposta":0.08,"status":"OK","mes":"2026-06"},{"ci":"666300","cliente":"8177022","data":"2026-06-10","negociacao":"110476","valorPedido":347642.0,"receitaLiquida":323307.06,"valorMC":21726.23,"mcRecomposta":0.1,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"9445745","data":"2026-06-11","negociacao":"110369","valorPedido":1051344.0,"receitaLiquida":887308.05,"valorMC":46569.6,"mcRecomposta":0.08,"status":"EXPIRADO","mes":"2026-06"},{"ci":"666300","cliente":"8610740","data":"2026-06-11","negociacao":"110864","valorPedido":1583064.0,"receitaLiquida":1336066.44,"valorMC":61191.84,"mcRecomposta":0.08,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"3741818","data":"2026-06-12","negociacao":"111111","valorPedido":481920.0,"receitaLiquida":424089.6,"valorMC":20144.26,"mcRecomposta":0.08,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"3293355","data":"2026-06-12","negociacao":"111118","valorPedido":79444.0,"receitaLiquida":70933.93,"valorMC":3901.37,"mcRecomposta":0.09,"status":"REPROVADA","mes":"2026-06"},{"ci":"666300","cliente":"8610740","data":"2026-06-12","negociacao":"111162","valorPedido":776601.0,"receitaLiquida":330568.13,"valorMC":30180.87,"mcRecomposta":0.1,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"7704160","data":"2026-06-12","negociacao":"110036","valorPedido":158328.0,"receitaLiquida":126354.53,"valorMC":503.8,"mcRecomposta":0.05,"status":"OK","mes":"2026-06"},{"ci":"666300","cliente":"3741818","data":"2026-06-12","negociacao":"111248","valorPedido":454620.0,"receitaLiquida":409062.72,"valorMC":17998.76,"mcRecomposta":0.08,"status":"OK","mes":"2026-06"},{"ci":"666300","cliente":"8957007","data":"2026-06-16","negociacao":"111712","valorPedido":1630489.19,"receitaLiquida":1380405.51,"valorMC":73885.92,"mcRecomposta":0.08,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"","data":"2026-06-17","negociacao":"111293/112712/113010/113762","valorPedido":24586.2,"receitaLiquida":19857.66,"valorMC":309.24,"mcRecomposta":0.1,"status":"EXPIRADO","mes":"2026-06"},{"ci":"669593","cliente":"","data":"2026-06-18","negociacao":"112102","valorPedido":48497.9,"receitaLiquida":42403.96,"valorMC":-5825.28,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"669593","cliente":"","data":"2026-06-18","negociacao":"112099","valorPedido":47749.6,"receitaLiquida":42181.93,"valorMC":-3792.16,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"669593","cliente":"","data":"2026-06-18","negociacao":"112105","valorPedido":26715.97,"receitaLiquida":23813.59,"valorMC":-1093.71,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"669593","cliente":"","data":"2026-06-18","negociacao":"112109","valorPedido":9743.2,"receitaLiquida":6562.26,"valorMC":-1215.33,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"10645079","data":"2026-06-19","negociacao":"112193","valorPedido":161990.0,"receitaLiquida":136715.51,"valorMC":7492.01,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"666300","cliente":"","data":"2026-06-22","negociacao":"112687","valorPedido":1268785.36,"receitaLiquida":1185071.71,"valorMC":41429.93,"mcRecomposta":0.08,"status":"OK","mes":"2026-06"},{"ci":"666300","cliente":"9369061","data":"2026-06-24","negociacao":"113403","valorPedido":1007385.63,"receitaLiquida":929108.71,"valorMC":52344.53,"mcRecomposta":0.08,"status":"OK","mes":"2026-06"},{"ci":"666300","cliente":"10645079","data":"2026-06-26","negociacao":"113078","valorPedido":163800.0,"receitaLiquida":138243.1,"valorMC":1370.0,"mcRecomposta":0.04,"status":"OK","mes":"2026-06"},{"ci":"-","cliente":"9518082","data":"2026-07-07","negociacao":"115224","valorPedido":332000.0,"receitaLiquida":280199.7,"valorMC":6332.51,"mcRecomposta":0.05,"status":"REPROVADA","mes":"2026-07"},{"ci":"669743","cliente":"5967430","data":"2026-07-09","negociacao":"116120","valorPedido":584820.0,"receitaLiquida":493573.64,"valorMC":-2517.23,"mcRecomposta":0.05,"status":"OK","mes":"2026-07"},{"ci":"-","cliente":"9369061","data":"2026-07-13","negociacao":"116614","valorPedido":532769.72,"receitaLiquida":490892.69,"valorMC":25771.87,"mcRecomposta":0.0786,"status":"REPROVADA","mes":"2026-07"},{"ci":"669743","cliente":"4941021","data":"2026-07-14","negociacao":"116836","valorPedido":102000.0,"receitaLiquida":92400.0,"valorMC":1903.44,"mcRecomposta":0.05,"status":"OK","mes":"2026-07"},{"ci":"669743","cliente":"8610740","data":"2026-07-21","negociacao":"118055","valorPedido":1026648.0,"receitaLiquida":867268.08,"valorMC":31742.01,"mcRecomposta":0.065,"status":"OK","mes":"2026-07"},{"ci":"-","cliente":"990949","data":"2026-07-21","negociacao":"118348","valorPedido":1473638.4,"receitaLiquida":1296801.79,"valorMC":71324.1,"mcRecomposta":0.08,"status":"REPROVADA","mes":"2026-07"},{"ci":"669593","cliente":"1960825","data":"2026-07-22","negociacao":"118380","valorPedido":514636.8,"receitaLiquida":479255.52,"valorMC":34752.42,"mcRecomposta":0.08,"status":"OK","mes":"2026-07"},{"ci":"669743","cliente":"7704160","data":"2026-07-22","negociacao":"118649","valorPedido":419520.0,"receitaLiquida":334895.04,"valorMC":10954.27,"mcRecomposta":0.07,"status":"OK","mes":"2026-07"},{"ci":"670042","cliente":"8177022","data":"2026-07-22","negociacao":"118622","valorPedido":378000.0,"receitaLiquida":319022.55,"valorMC":16748.68,"mcRecomposta":0.08,"status":"OK","mes":"2026-07"},{"ci":"","cliente":"8610740","data":"2026-07-23","negociacao":"118734","valorPedido":292114.56,"receitaLiquida":278000.21,"valorMC":-4698.2,"mcRecomposta":0.06,"status":"OK","mes":"2026-07","changeLog":[{"ts":"2026-08-17T08:56:21","field":"status","from":"OK","to":"EM_PROCESSO"},{"ts":"2026-08-28T09:41:42","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"669593","cliente":"REDE","data":"2026-07-23","negociacao":"118725","valorPedido":1095409.56,"receitaLiquida":994857.57,"valorMC":45629.5,"mcRecomposta":0.08,"status":"OK","mes":"2026-07"},{"ci":"669743","cliente":"8610740","data":"2026-07-24","negociacao":"119036","valorPedido":273772.8,"receitaLiquida":231271.49,"valorMC":6036.19,"mcRecomposta":0.08,"status":"OK","mes":"2026-07"},{"ci":"669743","cliente":"REDE","data":"2026-07-27","negociacao":"119425","valorPedido":364268.04,"receitaLiquida":339082.56,"valorMC":18989.88,"mcRecomposta":0.08,"status":"OK","mes":"2026-07"},{"ci":"669743","cliente":"10807822","data":"2026-07-27","negociacao":"119129","valorPedido":248640.0,"receitaLiquida":231360.0,"valorMC":15501.12,"mcRecomposta":0.08,"status":"OK","mes":"2026-07"},{"ci":"672080","cliente":"10527715","data":"2026-08-06","negociacao":"121359","valorPedido":353448.36,"receitaLiquida":329203.56,"valorMC":15028.45,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-18T11:06:46","field":"valorPedido","from":388080.0,"to":353448.36},{"ts":"2026-08-18T11:07:36","field":"receitaLiquida","from":360914.4,"to":329203.56},{"ts":"2026-08-18T11:07:45","field":"valorMC","from":18226.18,"to":15028.45},{"ts":"2026-09-02T10:08:30","field":"ci","from":"—","to":"121359"},{"ts":"2026-09-02T10:08:33","field":"ci","from":"121359","to":"672080"}]},{"ci":"672080","cliente":"REDE","data":"2026-08-10","negociacao":"121920","valorPedido":375310.8,"receitaLiquida":349185.6,"valorMC":14456.283839999998,"mcRecomposta":0.07,"status":"CANCELADO","mes":"2026-08","changeLog":[{"ts":"2026-08-17T09:46:17","field":"valorPedido","from":379134.0,"to":375310.8},{"ts":"2026-08-17T09:46:25","field":"receitaLiquida","from":349334.07,"to":349185.6},{"ts":"2026-08-17T09:46:32","field":"valorMC","from":16104.3,"to":14456.28},{"ts":"2026-08-18T10:49:42","field":"status","from":"OK","to":"CANCELADO"},{"ts":"2026-09-02T11:16:46","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"REDE","data":"2026-08-11","negociacao":"122180","valorPedido":342720.0,"receitaLiquida":315782.21,"valorMC":14683.87,"mcRecomposta":0.07,"status":"CANCELADO","mes":"2026-08","changeLog":[{"ts":"2026-08-18T10:49:15","field":"status","from":"OK","to":"CANCELADO"}]},{"ci":"672080","cliente":"1734546","data":"2026-08-12","negociacao":"122312","valorPedido":340433.28,"receitaLiquida":316935.36,"valorMC":14885.61,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-18T11:11:55","field":"valorPedido","from":278384.04,"to":340433.28},{"ts":"2026-08-18T11:12:02","field":"receitaLiquida","from":258897.16,"to":316935.36},{"ts":"2026-08-18T11:12:07","field":"valorMC","from":13203.76,"to":14885.61},{"ts":"2026-09-02T11:17:07","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"3059072","data":"2026-08-14","negociacao":"122468","valorPedido":120984.0,"receitaLiquida":109584.0,"valorMC":10792.44,"mcRecomposta":0.08,"status":"SEM_RECOMPOSICAO","mes":"2026-08","changeLog":[{"ts":"2026-08-14T16:11:07","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-18T14:13:34","field":"valorPedido","from":122400.0,"to":120984.0},{"ts":"2026-08-18T14:13:39","field":"receitaLiquida","from":110833.2,"to":109584.0},{"ts":"2026-08-18T14:13:49","field":"valorMC","from":6195.58,"to":10792.44},{"ts":"2026-08-18T14:13:53","field":"status","from":"OK","to":"SEM_RECOMPOSICAO"}]},{"ci":"672080","cliente":"7802971","data":"2026-08-14","negociacao":"122885","valorPedido":141360.0,"receitaLiquida":131520.0,"valorMC":6497.48,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-14T16:10:42","field":"mcRecomposta","from":0.0,"to":0.07},{"ts":"2026-08-14T16:11:20","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-18T11:16:22","field":"valorPedido","from":127224.0,"to":141360.0},{"ts":"2026-08-18T11:16:27","field":"receitaLiquida","from":118318.32,"to":131520.0},{"ts":"2026-08-18T11:16:32","field":"valorMC","from":6341.86,"to":6497.48},{"ts":"2026-09-02T11:17:00","field":"ci","from":"—","to":"672080"}]},{"ci":"672080","cliente":"7704160","data":"2026-08-17","negociacao":"123317","valorPedido":119592.0,"receitaLiquida":95463.36,"valorMC":3240.29,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-18T11:26:02","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-02T11:16:52","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"7704160","data":"2026-08-18","negociacao":"123509","valorPedido":288384.0,"receitaLiquida":230146.44,"valorMC":11928.0,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-24T08:36:11","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"672080","cliente":"REDE","data":"2026-08-18","negociacao":"123516","valorPedido":501828.0,"receitaLiquida":466896.0,"valorMC":17251.54,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-18T10:31:40","field":"valorMC","from":2052000.0,"to":20520.0},{"ts":"2026-08-18T14:57:55","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-19T09:40:19","field":"valorPedido","from":542640.0,"to":501828.0},{"ts":"2026-08-19T09:40:25","field":"receitaLiquida","from":499988.5,"to":466896.0},{"ts":"2026-08-19T09:40:32","field":"valorMC","from":20520.0,"to":17251.54},{"ts":"2026-09-02T11:16:24","field":"ci","from":"—","to":"672080"}]},{"ci":"672080","cliente":"10527715","data":"2026-08-18","negociacao":"123495","valorPedido":345602.88,"receitaLiquida":321504.72,"valorMC":13424.44,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-19T09:25:40","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-19T09:52:06","field":"valorPedido","from":388080.0,"to":345602.88},{"ts":"2026-08-19T09:52:12","field":"receitaLiquida","from":360914.4,"to":321504.72},{"ts":"2026-08-19T09:52:19","field":"valorMC","from":16713.0,"to":13424.44},{"ts":"2026-09-02T11:16:32","field":"ci","from":"—","to":"672080"}]},{"ci":"672080","cliente":"REDE","data":"2026-08-20","negociacao":"124092","valorPedido":163798.72,"receitaLiquida":130390.92,"valorMC":2760.03,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-21T14:28:04","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-24T17:05:29","field":"valorPedido","from":175499.18,"to":163798.72},{"ts":"2026-08-24T17:05:33","field":"receitaLiquida","from":132457.5,"to":130390.92},{"ts":"2026-08-24T17:05:37","field":"valorMC","from":5405.05,"to":2764.29},{"ts":"2026-08-24T17:06:32","field":"valorMC","from":2764.29,"to":2764.29},{"ts":"2026-08-24T17:06:39","field":"valorMC","from":2764.29,"to":2760.03},{"ts":"2026-09-02T11:15:20","field":"ci","from":"—","to":"672080"}]},{"ci":"672080","cliente":"8177022","data":"2026-08-20","negociacao":"124103","valorPedido":208656.0,"receitaLiquida":194140.8,"valorMC":7070.26,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-21T14:28:20","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-24T16:05:03","field":"valorMC","from":10020.0,"to":null},{"ts":"2026-08-24T16:05:12","field":"valorMC","from":null,"to":8035.11},{"ts":"2026-08-24T16:05:33","field":"valorMC","from":8035.11,"to":1026463.32},{"ts":"2026-08-24T16:05:36","field":"valorMC","from":1026463.32,"to":10264.63},{"ts":"2026-08-24T16:05:42","field":"valorMC","from":10264.63,"to":8035.11},{"ts":"2026-08-24T16:07:44","field":"valorPedido","from":237360.0,"to":208656.0},{"ts":"2026-08-24T16:07:49","field":"receitaLiquida","from":220744.8,"to":194140.8},{"ts":"2026-08-24T16:07:56","field":"valorMC","from":8035.11,"to":7070.26},{"ts":"2026-09-02T11:15:12","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"10527166","data":"2026-08-24","negociacao":"124552","valorPedido":121920.0,"receitaLiquida":113385.6,"valorMC":7728.0,"mcRecomposta":0.08,"status":"EM_PROCESSO","mes":"2026-08","changeLog":[{"ts":"2026-08-27T13:56:59","field":"negociacao","from":"124552","to":"c"},{"ts":"2026-08-27T13:58:49","field":"negociacao","from":"c","to":"124552"},{"ts":"2026-08-27T13:59:06","field":"valorMC","from":7608.0,"to":7728.0}]},{"ci":"","cliente":"9687419 REDE","data":"2026-08-25","negociacao":"124590","valorPedido":325987.2,"receitaLiquida":303256.8,"valorMC":9431.286479999999,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-09-01T09:44:31","field":"valorPedido","from":329242.32,"to":325987.2},{"ts":"2026-09-01T09:44:35","field":"receitaLiquida","from":306195.36,"to":303256.8},{"ts":"2026-09-01T09:44:38","field":"valorMC","from":13616.28,"to":9437.65},{"ts":"2026-09-01T09:46:20","field":"valorMC","from":9437.65,"to":9431.29},{"ts":"2026-09-01T09:46:41","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"672348","cliente":"103164","data":"2026-08-27","negociacao":"125455","valorPedido":299596.25,"receitaLiquida":240454.78,"valorMC":8244.97,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-28T14:07:35","field":"negociacao","from":"125329","to":"125455"},{"ts":"2026-08-28T14:07:39","field":"valorPedido","from":600298.5,"to":700350.68},{"ts":"2026-08-28T14:07:45","field":"receitaLiquida","from":479071.52,"to":558918.71},{"ts":"2026-08-28T14:07:49","field":"valorMC","from":21260.77,"to":24924.21},{"ts":"2026-08-28T14:08:02","field":"valorMC","from":24924.21,"to":24927.77},{"ts":"2026-09-02T09:33:36","field":"valorPedido","from":700350.68,"to":299596.25},{"ts":"2026-09-02T09:33:40","field":"receitaLiquida","from":558918.71,"to":240454.78},{"ts":"2026-09-02T09:33:43","field":"valorMC","from":24927.77,"to":8244.97},{"ts":"2026-09-02T09:42:32","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-09T09:41:53","field":"ci","from":"—","to":"672348"}]},{"ci":"672080","cliente":"8957007","data":"2026-08-27","negociacao":"125407","valorPedido":1014300.0,"receitaLiquida":856485.0,"valorMC":20770.47,"mcRecomposta":0.08,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-27T16:39:57","field":"valorMC","from":2.65,"to":22600.0},{"ts":"2026-08-27T17:12:13","field":"valorMC","from":22600.0,"to":54180.0},{"ts":"2026-08-27T17:49:45","field":"valorMC","from":54180.0,"to":22680.0},{"ts":"2026-08-28T09:44:47","field":"cliente","from":"—","to":"8957007"},{"ts":"2026-08-28T10:02:17","field":"receitaLiquida","from":856043.84,"to":856485.0},{"ts":"2026-08-28T10:02:20","field":"valorMC","from":22680.0,"to":20770.47},{"ts":"2026-08-28T10:55:15","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-02T11:17:21","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"8957007","data":"2026-09-03","negociacao":"126296","valorPedido":966000.0,"receitaLiquida":815700.05,"valorMC":44255.08,"mcRecomposta":0.08039999999999999,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-03T09:17:31","field":"valorMC","from":48.0,"to":48000.0},{"ts":"2026-09-09T10:01:23","field":"receitaLiquida","from":815279.85,"to":815700.05},{"ts":"2026-09-09T10:01:28","field":"valorMC","from":48000.0,"to":44255.08},{"ts":"2026-09-09T10:04:39","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"9687419 - rede","data":"2026-09-04","negociacao":"126363","valorPedido":363000.0,"receitaLiquida":335085.3,"valorMC":20760.0,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:41:34","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"9687419 - rede","data":"2026-09-09","negociacao":"127191","valorPedido":355800.0,"receitaLiquida":327834.12,"valorMC":13560.0,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:41:50","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"8957007","data":"2026-09-09","negociacao":"127344","valorPedido":535920.0,"receitaLiquida":452859.0,"valorMC":28690.91,"mcRecomposta":0.08,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-09T16:59:13","field":"valorMC","from":73260.0,"to":73284.8},{"ts":"2026-09-09T16:59:34","field":"valorPedido","from":590700.0,"to":535920.0},{"ts":"2026-09-09T16:59:39","field":"receitaLiquida","from":498536.03,"to":452303.08},{"ts":"2026-09-09T16:59:43","field":"valorMC","from":73284.8,"to":27720.0},{"ts":"2026-09-10T11:11:03","field":"receitaLiquida","from":452303.08,"to":452859.0},{"ts":"2026-09-10T11:14:20","field":"valorMC","from":27720.0,"to":28690.91},{"ts":"2026-09-10T11:18:19","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"9687419 - rede","data":"2026-09-10","negociacao":"127543","valorPedido":355800.0,"receitaLiquida":327834.12,"valorMC":13560.0,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:42:01","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"221382","data":"2026-09-11","negociacao":"127362","valorPedido":524990.4,"receitaLiquida":476046.52,"valorMC":9733.31,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-14T09:07:07","field":"valorPedido","from":541440.0,"to":524990.4},{"ts":"2026-09-14T09:07:10","field":"receitaLiquida","from":485460.52,"to":476046.52},{"ts":"2026-09-14T09:07:13","field":"valorMC","from":22620.0,"to":9733.31},{"ts":"2026-09-15T09:32:29","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"7704160","data":"2026-09-11","negociacao":"127861","valorPedido":184380.0,"receitaLiquida":147204.12,"valorMC":9959.11,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-14T09:03:37","field":"valorPedido","from":215988.0,"to":184380.0},{"ts":"2026-09-14T09:03:41","field":"receitaLiquida","from":172370.41,"to":147204.12},{"ts":"2026-09-14T09:03:43","field":"valorMC","from":8118.0,"to":9959.11},{"ts":"2026-09-15T09:32:30","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"10527715","data":"2026-09-11","negociacao":"127833","valorPedido":357000.0,"receitaLiquida":332010.0,"valorMC":15360.0,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:42:13","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"1734546","data":"2026-09-11","negociacao":"127338","valorPedido":406136.08,"receitaLiquida":353825.75,"valorMC":19470.92,"mcRecomposta":0.1,"status":"SUBSTITUIDA","mes":"2026-09","changeLog":[{"ts":"2026-09-11T17:48:43","field":"mcRecomposta","from":0.07,"to":0.1},{"ts":"2026-09-15T09:22:38","field":"status","from":"EM_PROCESSO","to":"SUBSTITUIDA"}]},{"ci":"","cliente":"5375774","data":"2026-09-14","negociacao":"127992","valorPedido":22890.0,"receitaLiquida":18809.66,"valorMC":-8273.1,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:42:25","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"1734546","data":"2026-09-15","negociacao":"128119","valorPedido":400800.96,"receitaLiquida":349412.85,"valorMC":13351.53,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-17T09:25:26","field":"valorPedido","from":400715.46,"to":400800.96},{"ts":"2026-09-17T09:25:28","field":"receitaLiquida","from":349103.31,"to":349412.85},{"ts":"2026-09-17T09:25:32","field":"valorMC","from":16081.83,"to":13351.53},{"ts":"2026-09-17T10:03:15","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"10638669","data":"2026-09-15","negociacao":"128177","valorPedido":129168.0,"receitaLiquida":104325.76,"valorMC":-7385.76,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-15T10:08:52","field":"valorMC","from":-7.39,"to":-7385.76},{"ts":"2026-09-22T10:42:55","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"1293518","data":"2026-09-15","negociacao":"128362","valorPedido":605205.0,"receitaLiquida":482987.18,"valorMC":25650.0,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:42:41","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9559035","data":"2026-09-16","negociacao":"128390","valorPedido":140580.0,"receitaLiquida":113542.95,"valorMC":979.0,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:43:09","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"10527715","data":"2026-09-16","negociacao":"128507","valorPedido":301395.6,"receitaLiquida":280451.16,"valorMC":14021.33,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-17T09:53:58","field":"receitaLiquida","from":280297.91,"to":280451.16},{"ts":"2026-09-17T09:54:00","field":"valorMC","from":15418.08,"to":14021.33},{"ts":"2026-09-17T10:03:25","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"1734546","data":"2026-09-16","negociacao":"128268","valorPedido":367666.2,"receitaLiquida":342500.4,"valorMC":17498.5,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-17T08:47:14","field":"receitaLiquida","from":341929.57,"to":342500.4},{"ts":"2026-09-17T08:47:18","field":"valorMC","from":18782.28,"to":17498.5},{"ts":"2026-09-17T08:49:45","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"9687419 - rede","data":"2026-09-17","negociacao":"128665","valorPedido":435600.0,"receitaLiquida":401361.84,"valorMC":24924.570264,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-18T17:52:06","field":"valorMC","from":24912.0,"to":24924.57},{"ts":"2026-09-22T10:43:21","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"2248603","data":"2026-09-18","negociacao":"128957","valorPedido":608838.0,"receitaLiquida":485886.51,"valorMC":25051.0,"mcRecomposta":0.08,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:43:46","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"9559035","data":"2026-09-18","negociacao":"129114","valorPedido":39487.5,"receitaLiquida":31893.07,"valorMC":-1283.75,"mcRecomposta":0.1,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:43:34","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"10638669","data":"2026-09-21","negociacao":"129144","valorPedido":198000.0,"receitaLiquida":167107.05,"valorMC":-13080.0,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:44:06","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"2248603","data":"2026-09-21","negociacao":"129186","valorPedido":608838.0,"receitaLiquida":485886.51,"valorMC":-940.0,"mcRecomposta":0.05,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-22T10:43:56","field":"status","from":"EM_PROCESSO","to":"OK"}]}]},{"name":"Diageo","budgets":{"2026-06":200000,"2026-07":101965.07,"2026-08":67860.78,"2026-09":74394.59},"currentMonth":"2026-09","entries":[{"ci":"","cliente":"9248006","data":"","negociacao":"110195","valorPedido":26940.0,"receitaLiquida":23470.13,"valorMC":413.07,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"5967430","data":"2026-06-09","negociacao":"109951","valorPedido":122503.68,"receitaLiquida":103390.04,"valorMC":6286.11,"mcRecomposta":0.07,"status":"CANCELADO","mes":"2026-06"},{"ci":"","cliente":"9248006","data":"2026-06-09","negociacao":"110185","valorPedido":43324.8,"receitaLiquida":37749.6,"valorMC":2030.93,"mcRecomposta":0.06,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"1958129","data":"2026-06-09","negociacao":"110167","valorPedido":62400.0,"receitaLiquida":37749.6,"valorMC":468.1,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"7647844","data":"2026-06-09","negociacao":"13466","valorPedido":69696.0,"receitaLiquida":60719.16,"valorMC":2495.56,"mcRecomposta":0.06,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"7388229","data":"2026-06-09","negociacao":"110234","valorPedido":27000.0,"receitaLiquida":23522.4,"valorMC":696.26,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"5967430","data":"2026-06-10","negociacao":"109919","valorPedido":234931.68,"receitaLiquida":204722.77,"valorMC":2740.99,"mcRecomposta":0.06,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"5967430","data":"2026-06-10","negociacao":"110410","valorPedido":35395.2,"receitaLiquida":30840.91,"valorMC":752.52,"mcRecomposta":0.06,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"8811977","data":"2026-06-10","negociacao":"110410","valorPedido":125154.0,"receitaLiquida":105626.85,"valorMC":4594.77,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"1403716","data":"2026-06-10","negociacao":"110506","valorPedido":109158.0,"receitaLiquida":92126.62,"valorMC":-1133.16,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"8811977","data":"2026-06-15","negociacao":"111419","valorPedido":251940.0,"receitaLiquida":219490.13,"valorMC":9306.38,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"8809729","data":"2026-06-15","negociacao":"111433","valorPedido":45000.0,"receitaLiquida":37996.92,"valorMC":1421.08,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"10526552","data":"2026-06-15","negociacao":"111303","valorPedido":111303.0,"receitaLiquida":194802.26,"valorMC":5921.99,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"5835446","data":"2026-06-15","negociacao":"111494","valorPedido":87600.0,"receitaLiquida":76317.12,"valorMC":3106.11,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"5967430","data":"2026-06-15","negociacao":"111440","valorPedido":181411.2,"receitaLiquida":158045.44,"valorMC":3192.52,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"5869499","data":"2026-06-16","negociacao":"111468","valorPedido":50864.0,"receitaLiquida":44312.72,"valorMC":1572.16,"mcRecomposta":0.06,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"8811977","data":"2026-06-16","negociacao":"111614","valorPedido":597600.0,"receitaLiquida":520629.12,"valorMC":22751.49,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"4048408","data":"2026-06-17","negociacao":"111351","valorPedido":47520.0,"receitaLiquida":41399.42,"valorMC":1386.88,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"8959484","data":"2026-06-17","negociacao":"111733","valorPedido":247500.0,"receitaLiquida":208883.81,"valorMC":8313.58,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"9596925","data":"2026-06-17","negociacao":"111877","valorPedido":306768.0,"receitaLiquida":267256.28,"valorMC":13095.56,"mcRecomposta":0.06,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"8811977","data":"2026-06-17","negociacao":"111731","valorPedido":103680.0,"receitaLiquida":90326.02,"valorMC":3712.4,"mcRecomposta":0.06,"status":"CANCELADO","mes":"2026-06"},{"ci":"","cliente":"9596925","data":"2026-06-17","negociacao":"111866","valorPedido":258600.0,"receitaLiquida":225292.32,"valorMC":9169.4,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"9728381","data":"2026-06-17","negociacao":"111859","valorPedido":62438.4,"receitaLiquida":54396.33,"valorMC":2219.37,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"9048296","data":"2026-06-17","negociacao":"111930","valorPedido":158928.0,"receitaLiquida":138458.07,"valorMC":6064.46,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"3554432","data":"2026-06-17","negociacao":"111995","valorPedido":122918.4,"receitaLiquida":85407.87,"valorMC":3296.74,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"10032250","data":"2026-06-17","negociacao":"112038","valorPedido":316550.0,"receitaLiquida":275778.36,"valorMC":11141.45,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"10032250","data":"2026-06-17","negociacao":"112040","valorPedido":116800.0,"receitaLiquida":101756.16,"valorMC":4416.22,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"8809729","data":"2026-06-17","negociacao":"112049","valorPedido":49500.0,"receitaLiquida":41776.76,"valorMC":1583.34,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"","data":"2026-06-18","negociacao":"111948","valorPedido":31080.0,"receitaLiquida":26234.4,"valorMC":-905.09,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"47568","data":"2026-06-19","negociacao":"112350","valorPedido":58908.0,"receitaLiquida":40941.5,"valorMC":1645.85,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"5967430","data":"2026-06-19","negociacao":"112163","valorPedido":66000.0,"receitaLiquida":55702.35,"valorMC":2111.12,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"7802971","data":"2026-06-19","negociacao":"112367","valorPedido":292800.0,"receitaLiquida":255087.36,"valorMC":2831.47,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"9981329","data":"2026-06-19","negociacao":"112368","valorPedido":297291.0,"receitaLiquida":258999.92,"valorMC":-984.2,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"1254061","data":"2026-06-22","negociacao":"112602","valorPedido":50040.0,"receitaLiquida":38599.6,"valorMC":1474.5,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"10526552","data":"2026-06-22","negociacao":"112729","valorPedido":230815.2,"receitaLiquida":194802.26,"valorMC":8123.25,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"5938556","data":"2026-06-22","negociacao":"112669","valorPedido":31996.8,"receitaLiquida":27026.74,"valorMC":18.92,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"5938556","data":"2026-06-22","negociacao":"112588","valorPedido":33000.0,"receitaLiquida":27851.18,"valorMC":-136.47,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"9518082","data":"2026-06-22","negociacao":"112596","valorPedido":294630.0,"receitaLiquida":256681.66,"valorMC":2849.17,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"1254061","data":"2026-06-22","negociacao":"112717","valorPedido":49800.0,"receitaLiquida":38414.48,"valorMC":1294.57,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"9811113","data":"2026-06-22","negociacao":"112887","valorPedido":359856.0,"receitaLiquida":303709.47,"valorMC":7623.11,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"5967430","data":"2026-06-22","negociacao":"112953","valorPedido":186912.0,"receitaLiquida":162837.73,"valorMC":6334.39,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"","data":"2026-06-22","negociacao":"112385","valorPedido":26742.0,"receitaLiquida":18582.42,"valorMC":576.06,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"8959484","data":"2026-06-23","negociacao":"112979","valorPedido":767206.8,"receitaLiquida":668390.56,"valorMC":128144.37,"mcRecomposta":0.06,"status":"SEM_RECOMPOSICAO","mes":"2026-06"},{"ci":"","cliente":"5967430","data":"2026-06-23","negociacao":"112980","valorPedido":209139.84,"receitaLiquida":176508.8,"valorMC":7342.77,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"9507452","data":"2026-06-23","negociacao":"112989","valorPedido":669312.0,"receitaLiquida":583104.61,"valorMC":25481.67,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"8809731","data":"2026-06-23","negociacao":"113145","valorPedido":93526.8,"receitaLiquida":81952.21,"valorMC":1639.04,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"9687419","data":"2026-06-24","negociacao":"113222","valorPedido":116856.0,"receitaLiquida":82381.06,"valorMC":-906.19,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"9518082","data":"2026-06-24","negociacao":"113255","valorPedido":188844.0,"receitaLiquida":163299.36,"valorMC":4049.82,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"7802971","data":"2026-06-24","negociacao":"113257","valorPedido":188844.0,"receitaLiquida":163299.36,"valorMC":5731.81,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"8114029","data":"2026-06-24","negociacao":"113265","valorPedido":184800.0,"receitaLiquida":151857.78,"valorMC":7547.33,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"7647844","data":"2026-06-24","negociacao":"113318","valorPedido":46800.0,"receitaLiquida":40772.16,"valorMC":876.6,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"","data":"2026-06-24","negociacao":"113319","valorPedido":15836.0,"receitaLiquida":12790.34,"valorMC":351.73,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"5967430","data":"2026-06-24","negociacao":"113374","valorPedido":45932.04,"receitaLiquida":40015.99,"valorMC":404.16,"mcRecomposta":0.06,"status":"CANCELADO","mes":"2026-06"},{"ci":"","cliente":"8811977","data":"2026-06-24","negociacao":"113408","valorPedido":101390.4,"receitaLiquida":88331.32,"valorMC":2694.11,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"2423076","data":"2026-06-24","negociacao":"113393","valorPedido":229152.0,"receitaLiquida":193398.56,"valorMC":4796.28,"mcRecomposta":0.07,"status":"CANCELADO","mes":"2026-06"},{"ci":"","cliente":"10032250","data":"2026-06-24","negociacao":"113401","valorPedido":259600.0,"receitaLiquida":226163.52,"valorMC":3166.29,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"10032250","data":"2026-06-24","negociacao":"113402","valorPedido":366000.0,"receitaLiquida":318859.2,"valorMC":9310.69,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"8177022","data":"2026-06-24","negociacao":"113367","valorPedido":362208.0,"receitaLiquida":305694.5,"valorMC":5624.78,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"7802971","data":"2026-06-24","negociacao":"113397","valorPedido":416640.0,"receitaLiquida":351633.74,"valorMC":12096.2,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"5967430","data":"2026-06-24","negociacao":"113372","valorPedido":603890.98,"receitaLiquida":522415.3,"valorMC":19851.78,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"8811977","data":"2026-06-24","negociacao":"113412","valorPedido":122094.0,"receitaLiquida":103044.28,"valorMC":6429.96,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"10645079","data":"2026-06-25","negociacao":"113456","valorPedido":282492.0,"receitaLiquida":246107.03,"valorMC":3445.5,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"1205171","data":"2026-06-25","negociacao":"113495","valorPedido":12480.0,"receitaLiquida":10872.58,"valorMC":55.45,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"9840058","data":"2026-06-25","negociacao":"113478","valorPedido":89640.0,"receitaLiquida":78094.37,"valorMC":1616.55,"mcRecomposta":0.06,"status":"CANCELADO","mes":"2026-06"},{"ci":"","cliente":"4872927","data":"2026-06-25","negociacao":"113485","valorPedido":18720.0,"receitaLiquida":16308.86,"valorMC":415.88,"mcRecomposta":0.06,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"6068506","data":"2026-06-25","negociacao":"113487","valorPedido":22379.7,"receitaLiquida":19497.19,"valorMC":972.91,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"9371764","data":"2026-06-25","negociacao":"113572","valorPedido":39840.0,"receitaLiquida":34708.61,"valorMC":805.24,"mcRecomposta":0.06,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"6985609","data":"2026-06-25","negociacao":"113530","valorPedido":16932.0,"receitaLiquida":14751.16,"valorMC":429.26,"mcRecomposta":0.06,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"8959484","data":"2026-06-25","negociacao":"113518","valorPedido":254836.8,"receitaLiquida":222055.34,"valorMC":52427.27,"mcRecomposta":0.06,"status":"SEM_RECOMPOSICAO","mes":"2026-06"},{"ci":"","cliente":"9048296","data":"2026-06-25","negociacao":"113415","valorPedido":439200.0,"receitaLiquida":382631.0,"valorMC":-37842.21,"mcRecomposta":0.02,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"696738","data":"2026-06-26","negociacao":"113696","valorPedido":16740.0,"receitaLiquida":13755.95,"valorMC":35.77,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"8809729","data":"2026-06-26","negociacao":"113606","valorPedido":115407.6,"receitaLiquida":97401.13,"valorMC":4061.63,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"8809729","data":"2026-06-26","negociacao":"113723","valorPedido":114576.0,"receitaLiquida":96773.3,"valorMC":2874.17,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"9811113","data":"2026-06-26","negociacao":"113692","valorPedido":294000.0,"receitaLiquida":248128.65,"valorMC":7071.67,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"4583079","data":"2026-06-26","negociacao":"113700","valorPedido":74700.0,"receitaLiquida":62467.49,"valorMC":2323.79,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"8811977","data":"2026-06-26","negociacao":"113827","valorPedido":347375.2,"receitaLiquida":293175.98,"valorMC":6361.92,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"5835446","data":"2026-06-26","negociacao":"113745","valorPedido":539700.0,"receitaLiquida":462890.3,"valorMC":35225.95,"mcRecomposta":0.06,"status":"SEM_RECOMPOSICAO","mes":"2026-06"},{"ci":"","cliente":"1734546","data":"2026-06-26","negociacao":"113824","valorPedido":42736.32,"receitaLiquida":36068.39,"valorMC":793.5,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"5938556","data":"2026-06-26","negociacao":"113907","valorPedido":146119.2,"receitaLiquida":133028.24,"valorMC":3059.65,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"4378810","data":"2026-06-26","negociacao":"113968","valorPedido":26679.84,"receitaLiquida":26185.68,"valorMC":832.7,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"4583079","data":"2026-06-29","negociacao":"113700","valorPedido":80982.0,"receitaLiquida":62467.49,"valorMC":1474.23,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"10645079","data":"2026-06-29","negociacao":"114074","valorPedido":85071.0,"receitaLiquida":72187.63,"valorMC":3991.98,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"10142025","data":"2026-06-29","negociacao":"113994","valorPedido":10506.0,"receitaLiquida":8866.8,"valorMC":299.7,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"7535038","data":"2026-06-29","negociacao":"113981","valorPedido":231000.0,"receitaLiquida":194958.22,"valorMC":4074.63,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-06"},{"ci":"","cliente":"5938556","data":"2026-06-29","negociacao":"113907","valorPedido":150533.1,"receitaLiquida":126201.86,"valorMC":-4341.34,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"5316674","data":"2026-06-29","negociacao":"114040","valorPedido":53700.6,"receitaLiquida":46152.37,"valorMC":1144.58,"mcRecomposta":0.07,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"5835446","data":"2026-06-29","negociacao":"113992","valorPedido":84000.0,"receitaLiquida":73180.8,"valorMC":922.08,"mcRecomposta":0.06,"status":"OK","mes":"2026-06"},{"ci":"","cliente":"9910918","data":"2026-06-30","negociacao":"114303","valorPedido":679288.8,"receitaLiquida":523986.4,"valorMC":13518.85,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"562925","data":"2026-06-30","negociacao":"114114","valorPedido":836559.36,"receitaLiquida":668076.3,"valorMC":12559.83,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-06"},{"ci":"","cliente":"9593819","data":"2026-06-30","negociacao":"114134","valorPedido":46569.6,"receitaLiquida":40571.44,"valorMC":815.49,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-06"},{"ci":"-","cliente":"972336","data":"2026-07-01","negociacao":"114018","valorPedido":51588.0,"receitaLiquida":44943.47,"valorMC":997.75,"mcRecomposta":0.06,"status":"CANCELADO","mes":"2026-07"},{"ci":"669743","cliente":"8830838","data":"2026-07-02","negociacao":"114545","valorPedido":83224.8,"receitaLiquida":72020.28,"valorMC":1641.96,"mcRecomposta":0.07,"status":"OK","mes":"2026-07"},{"ci":"-","cliente":"8811977","data":"2026-07-03","negociacao":"114747","valorPedido":169176.0,"receitaLiquida":147386.13,"valorMC":1680.2,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"-","cliente":"5938556","data":"2026-07-03","negociacao":"114648","valorPedido":139287.6,"receitaLiquida":117057.3,"valorMC":-2727.44,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"669743","cliente":"4622017","data":"2026-07-03","negociacao":"114610","valorPedido":19207.8,"receitaLiquida":16683.48,"valorMC":930.54,"mcRecomposta":0.07,"status":"OK","mes":"2026-07"},{"ci":"-","cliente":"5011205","data":"2026-07-03","negociacao":"115030","valorPedido":123190.56,"receitaLiquida":85600.87,"valorMC":4862.13,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-07"},{"ci":"-","cliente":"5771830","data":"2026-07-03","negociacao":"115154","valorPedido":51588.0,"receitaLiquida":44943.47,"valorMC":417.97,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"669743","cliente":"9840058","data":"2026-07-06","negociacao":"115264","valorPedido":2579.4,"receitaLiquida":2247.75,"valorMC":26.75,"mcRecomposta":0.06,"status":"OK","mes":"2026-07"},{"ci":"-","cliente":"5938556","data":"2026-07-06","negociacao":"115262","valorPedido":89640.0,"receitaLiquida":75333.46,"valorMC":-1747.74,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"9369061","data":"2026-07-06","negociacao":"115222","valorPedido":127401.6,"receitaLiquida":110538.55,"valorMC":2962.43,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-07"},{"ci":"669743","cliente":"9840058","data":"2026-07-07","negociacao":"115620","valorPedido":12897.0,"receitaLiquida":11238.75,"valorMC":187.69,"mcRecomposta":0.06,"status":"OK","mes":"2026-07"},{"ci":"-","cliente":"4414624","data":"2026-07-08","negociacao":"115960","valorPedido":66231.84,"receitaLiquida":57091.13,"valorMC":1541.46,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-07"},{"ci":"669743","cliente":"5938556","data":"2026-07-10","negociacao":"116235","valorPedido":41521.2,"receitaLiquida":35989.73,"valorMC":-409.66,"mcRecomposta":0.07,"status":"OK","mes":"2026-07"},{"ci":"669743","cliente":"9369061","data":"2026-07-10","negociacao":"115958","valorPedido":127071.6,"receitaLiquida":110261.83,"valorMC":3186.57,"mcRecomposta":0.07,"status":"OK","mes":"2026-07"},{"ci":"-","cliente":"2423076","data":"2026-07-10","negociacao":"116228","valorPedido":8250.0,"receitaLiquida":6962.79,"valorMC":356.49,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-07"},{"ci":"669743","cliente":"1734546","data":"2026-07-10","negociacao":"116090","valorPedido":114498.0,"receitaLiquida":99195.77,"valorMC":3442.09,"mcRecomposta":0.07,"status":"OK","mes":"2026-07"},{"ci":"-","cliente":"10645079","data":"2026-07-10","negociacao":"116265","valorPedido":149400.0,"receitaLiquida":130157.28,"valorMC":793.96,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"-","cliente":"4583079","data":"2026-07-10","negociacao":"116419","valorPedido":33600.0,"receitaLiquida":25918.2,"valorMC":502.81,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"7647844","data":"2026-07-10","negociacao":"116534","valorPedido":12864.0,"receitaLiquida":10856.89,"valorMC":441.88,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"7647844","data":"2026-07-10","negociacao":"116532","valorPedido":21120.0,"receitaLiquida":18399.74,"valorMC":594.31,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"7647844","data":"2026-07-13","negociacao":"116651","valorPedido":45408.0,"receitaLiquida":39559.45,"valorMC":854.48,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"-","cliente":"1098061","data":"2026-07-14","negociacao":"116790","valorPedido":30232.8,"receitaLiquida":26338.82,"valorMC":468.83,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"2423076","data":"2026-07-14","negociacao":"116861","valorPedido":19250.0,"receitaLiquida":16246.52,"valorMC":446.78,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"9854955","data":"2026-07-16","negociacao":"117271","valorPedido":26016.0,"receitaLiquida":22422.07,"valorMC":975.36,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-07"},{"ci":"-","cliente":"4048408","data":"2026-07-16","negociacao":"117173","valorPedido":22032.0,"receitaLiquida":17594.76,"valorMC":575.35,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"8811977","data":"2026-07-16","negociacao":"117244","valorPedido":251940.0,"receitaLiquida":219490.13,"valorMC":4016.67,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"-","cliente":"4048408","data":"2026-07-16","negociacao":"117178","valorPedido":22075.2,"receitaLiquida":18695.49,"valorMC":82.26,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"-","cliente":"2423076","data":"2026-07-17","negociacao":"117736","valorPedido":231000.0,"receitaLiquida":194958.22,"valorMC":8500.18,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-07"},{"ci":"-","cliente":"10806273","data":"2026-07-20","negociacao":"118085","valorPedido":147000.0,"receitaLiquida":124064.32,"valorMC":3411.77,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-07"},{"ci":"669743","cliente":"9369061","data":"2026-07-21","negociacao":"118303","valorPedido":374240.16,"receitaLiquida":325849.39,"valorMC":9905.82,"mcRecomposta":0.07,"status":"OK","mes":"2026-07"},{"ci":"-","cliente":"10805739","data":"2026-07-21","negociacao":"118386","valorPedido":100776.0,"receitaLiquida":87796.05,"valorMC":2660.22,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"-","cliente":"9981329","data":"2026-07-22","negociacao":"118523","valorPedido":424569.6,"receitaLiquida":358326.13,"valorMC":10498.96,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"8811977","data":"2026-07-22","negociacao":"118619","valorPedido":251940.0,"receitaLiquida":251940.0,"valorMC":7633.78,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"8959484","data":"2026-07-22","negociacao":"118667","valorPedido":620780.16,"receitaLiquida":540823.68,"valorMC":16386.96,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"4583079","data":"2026-07-23","negociacao":"118933","valorPedido":80820.0,"receitaLiquida":62342.53,"valorMC":1820.4,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-07"},{"ci":"669743","cliente":"9369061","data":"2026-07-23","negociacao":"118810","valorPedido":151164.0,"receitaLiquida":131728.68,"valorMC":1896.89,"mcRecomposta":0.06,"status":"OK","mes":"2026-07"},{"ci":"-","cliente":"8811977","data":"2026-07-28","negociacao":"119434","valorPedido":258000.0,"receitaLiquida":224769.6,"valorMC":1798.16,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"-","cliente":"8811977","data":"2026-07-28","negociacao":"119506","valorPedido":794455.2,"receitaLiquida":692129.37,"valorMC":13150.46,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-07"},{"ci":"-","cliente":"8959484","data":"2026-07-29","negociacao":"119560","valorPedido":665132.16,"receitaLiquida":579463.14,"valorMC":30653.6,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-07"},{"ci":"","cliente":"9928404","data":"2026-07-29","negociacao":"119905","valorPedido":55188.0,"receitaLiquida":48079.79,"valorMC":802.93,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"","cliente":"9048296","data":"2026-07-30","negociacao":"120001","valorPedido":737024.16,"receitaLiquida":640897.55,"valorMC":27302.24,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-07"},{"ci":"","cliente":"9981329","data":"2026-07-30","negociacao":"119948","valorPedido":209139.84,"receitaLiquida":176508.8,"valorMC":7342.77,"mcRecomposta":0.065,"status":"REPROVADA","mes":"2026-07"},{"ci":"","cliente":"5967430","data":"2026-07-30","negociacao":"120000","valorPedido":620780.16,"receitaLiquida":540823.68,"valorMC":9897.07,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-07"},{"ci":"672080","cliente":"9049885","data":"2026-07-31","negociacao":"120247","valorPedido":12146.4,"receitaLiquida":10583.02,"valorMC":411.4,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-14T16:19:27","field":"status","from":"OK","to":"EM_PROCESSO"},{"ts":"2026-08-14T16:20:34","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-17T08:55:26","field":"status","from":"OK","to":"EM_PROCESSO"},{"ts":"2026-08-17T08:55:32","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-25T15:38:24","field":"valorMC","from":410.62,"to":411.4},{"ts":"2026-08-25T15:38:29","field":"valorMC","from":411.4,"to":411.68},{"ts":"2026-08-25T15:45:19","field":"valorMC","from":411.68,"to":411.6},{"ts":"2026-08-25T15:45:24","field":"valorMC","from":411.6,"to":410.62},{"ts":"2026-09-02T11:20:05","field":"ci","from":"—","to":"672080"},{"ts":"2026-09-03T09:04:57","field":"valorMC","from":410.62,"to":411.4}]},{"ci":"672080","cliente":"4048408","data":"2026-07-31","negociacao":"120384","valorPedido":52704.0,"receitaLiquida":45924.0,"valorMC":-514.35,"mcRecomposta":0.06,"status":"CANCELADO","mes":"2026-08","changeLog":[{"ts":"2026-08-14T16:19:29","field":"status","from":"OK","to":"EM_PROCESSO"},{"ts":"2026-08-14T16:20:35","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-17T08:55:28","field":"status","from":"OK","to":"EM_PROCESSO"},{"ts":"2026-08-17T08:55:37","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-25T15:46:49","field":"status","from":"OK","to":"CANCELADO"},{"ts":"2026-09-02T11:20:12","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"9048296","data":"2026-08-06","negociacao":"121328","valorPedido":402333.12,"receitaLiquida":342920.84,"valorMC":16254.45,"mcRecomposta":0.08,"status":"EXPIRADO","mes":"2026-08"},{"ci":"","cliente":"9369061","data":"2026-08-10","negociacao":"122025","valorPedido":295083.36,"receitaLiquida":257076.62,"valorMC":6992.48,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-17T08:54:23","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"2423076","data":"2026-08-10","negociacao":"121981","valorPedido":209139.84,"receitaLiquida":176508.8,"valorMC":5242.31,"mcRecomposta":0.08,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-14T16:20:12","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"5771830","data":"2026-08-10","negociacao":"121978","valorPedido":47805.12,"receitaLiquida":41647.82,"valorMC":1511.82,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08"},{"ci":"","cliente":"8811977","data":"2026-08-10","negociacao":"121971","valorPedido":515880.0,"receitaLiquida":449434.66,"valorMC":8539.26,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08"},{"ci":"672080","cliente":"8863116","data":"2026-08-11","negociacao":"122269","valorPedido":200753.28,"receitaLiquida":169859.29,"valorMC":2157.212983,"mcRecomposta":0.08,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-14T16:23:37","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-25T15:48:49","field":"receitaLiquida","from":169430.75,"to":169859.29},{"ts":"2026-08-25T15:48:55","field":"valorMC","from":2100.94,"to":2158.54},{"ts":"2026-08-25T15:48:57","field":"valorMC","from":2158.54,"to":2157.21},{"ts":"2026-09-02T11:18:36","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"7104448","data":"2026-08-11","negociacao":"122133","valorPedido":22915.2,"receitaLiquida":19963.72,"valorMC":976.23,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08"},{"ci":"672080","cliente":"9248006","data":"2026-08-11","negociacao":"121884","valorPedido":10797.6,"receitaLiquida":9409.18,"valorMC":557.964374,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-25T16:37:52","field":"receitaLiquida","from":9406.87,"to":9409.18},{"ts":"2026-08-25T16:37:59","field":"valorMC","from":501.39,"to":558.3},{"ts":"2026-08-25T16:38:34","field":"valorMC","from":558.3,"to":557.96},{"ts":"2026-09-02T11:18:46","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"5771830","data":"2026-08-12","negociacao":"122683","valorPedido":46464.0,"receitaLiquida":40479.44,"valorMC":1287.25,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-18T10:47:12","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9369061","data":"2026-08-12","negociacao":"122688","valorPedido":473643.36,"receitaLiquida":412638.1,"valorMC":20549.38,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-18T10:47:00","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"672080","cliente":"9927961","data":"2026-08-12","negociacao":"122459","valorPedido":10482.0,"receitaLiquida":8471.37,"valorMC":97.43,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-14T16:23:48","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-25T16:41:02","field":"receitaLiquida","from":8466.05,"to":8471.37},{"ts":"2026-08-25T16:41:06","field":"valorMC","from":149.85,"to":9742.08},{"ts":"2026-08-25T16:41:09","field":"valorMC","from":9742.08,"to":97.42},{"ts":"2026-08-25T16:41:16","field":"valorMC","from":97.42,"to":97.43},{"ts":"2026-09-02T11:18:53","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"5011205","data":"2026-08-13","negociacao":"122837","valorPedido":51732.0,"receitaLiquida":35342.08,"valorMC":1081.47,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-19T09:26:19","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"672080","cliente":"5967430","data":"2026-08-13","negociacao":"122883","valorPedido":113518.08,"receitaLiquida":95966.21,"valorMC":1958.51,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-14T16:24:24","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-25T16:51:06","field":"receitaLiquida","from":95806.42,"to":95966.21},{"ts":"2026-08-25T16:51:11","field":"valorMC","from":2098.16,"to":1957.71},{"ts":"2026-08-25T16:51:14","field":"valorMC","from":1957.71,"to":1958.51},{"ts":"2026-09-02T11:18:59","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"8811977","data":"2026-08-13","negociacao":"122773","valorPedido":842400.0,"receitaLiquida":710964.54,"valorMC":15712.32,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-17T08:55:04","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"7104448","data":"2026-08-17","negociacao":"123399","valorPedido":21840.0,"receitaLiquida":19027.01,"valorMC":301.6,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-24T08:35:51","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9728305","data":"2026-08-17","negociacao":"123394","valorPedido":12669.12,"receitaLiquida":11037.34,"valorMC":181.44,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-21T17:13:36","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"672080","cliente":"9248006","data":"2026-08-18","negociacao":"123499","valorPedido":21048.0,"receitaLiquida":18338.98,"valorMC":715.97,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-20T08:28:09","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-26T08:48:43","field":"receitaLiquida","from":18337.02,"to":18338.98},{"ts":"2026-08-26T08:48:49","field":"valorMC","from":609.6,"to":715.22},{"ts":"2026-08-26T08:48:57","field":"valorMC","from":715.22,"to":715.97},{"ts":"2026-09-02T11:19:09","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"8811977","data":"2026-08-18","negociacao":"123507","valorPedido":66204.6,"receitaLiquida":57677.45,"valorMC":2710.4,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-21T17:13:57","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"672080","cliente":"10029697","data":"2026-08-18","negociacao":"123604","valorPedido":21048.0,"receitaLiquida":18338.98,"valorMC":746.396486,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-20T08:27:49","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-26T09:10:43","field":"receitaLiquida","from":18337.02,"to":18338.98},{"ts":"2026-08-26T09:10:48","field":"valorMC","from":609.6,"to":747.19},{"ts":"2026-08-26T09:11:06","field":"valorMC","from":747.19,"to":746.4},{"ts":"2026-09-02T11:19:50","field":"ci","from":"—","to":"672080"}]},{"ci":"672080","cliente":"5011205","data":"2026-08-19","negociacao":"123622","valorPedido":76824.0,"receitaLiquida":60258.6,"valorMC":722.56,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-21T08:29:36","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-26T09:08:24","field":"valorPedido","from":86220.0,"to":76824.0},{"ts":"2026-08-26T09:08:28","field":"receitaLiquida","from":58972.9,"to":60258.6},{"ts":"2026-08-26T09:08:31","field":"valorMC","from":-936.0,"to":722.56},{"ts":"2026-09-02T11:19:44","field":"ci","from":"—","to":"672080"}]},{"ci":"672080","cliente":"5967430","data":"2026-08-19","negociacao":"123857","valorPedido":10317.6,"receitaLiquida":8991.0,"valorMC":401.91,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-20T08:28:22","field":"negociacao","from":"123857","to":"123888123888123888"},{"ts":"2026-08-20T08:29:10","field":"negociacao","from":"123888123888123888","to":"123857"},{"ts":"2026-08-20T08:29:15","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-26T09:06:01","field":"valorPedido","from":12897.0,"to":10317.6},{"ts":"2026-08-26T09:06:06","field":"receitaLiquida","from":11235.87,"to":8991.0},{"ts":"2026-08-26T09:06:13","field":"valorMC","from":528.0,"to":401.91},{"ts":"2026-09-02T11:19:37","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"4583079","data":"2026-08-19","negociacao":"123888","valorPedido":22464.0,"receitaLiquida":17328.17,"valorMC":393.12,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:40:24","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"1958129","data":"2026-08-20","negociacao":"124019","valorPedido":36960.0,"receitaLiquida":32199.55,"valorMC":932.4,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-24T08:34:57","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"672080","cliente":"9049885","data":"2026-08-20","negociacao":"124130","valorPedido":13200.0,"receitaLiquida":11499.84,"valorMC":104.648544,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-20T14:01:36","field":"valorMC","from":879.0,"to":57.0},{"ts":"2026-08-21T08:30:53","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-26T09:14:42","field":"cliente","from":"900640","to":"9049885"},{"ts":"2026-08-26T09:17:25","field":"valorMC","from":57.0,"to":104.67},{"ts":"2026-08-26T09:17:51","field":"valorMC","from":104.67,"to":104.65},{"ts":"2026-09-02T11:19:59","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"6601420","data":"2026-08-20","negociacao":"124066","valorPedido":8865.0,"receitaLiquida":7696.73,"valorMC":244.8,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:41:06","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"672080","cliente":"10361523","data":"2026-08-20","negociacao":"124154","valorPedido":16560.0,"receitaLiquida":14427.07,"valorMC":543.55,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-21T08:30:35","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-26T09:01:54","field":"valorMC","from":460.8,"to":543.55},{"ts":"2026-09-02T11:19:31","field":"ci","from":"—","to":"672080"}]},{"ci":"672080","cliente":"1958129","data":"2026-08-20","negociacao":"124149","valorPedido":52800.0,"receitaLiquida":45999.36,"valorMC":1634.83,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-21T08:30:21","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-26T08:59:54","field":"valorMC","from":1332.0,"to":1634.83},{"ts":"2026-09-02T11:19:24","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"9811113","data":"2026-08-20","negociacao":"124145","valorPedido":399072.96,"receitaLiquida":347672.36,"valorMC":8268.48,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:40:55","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"10526552","data":"2026-08-20","negociacao":"124219","valorPedido":29976.0,"receitaLiquida":25298.99,"valorMC":816.0,"mcRecomposta":0.08,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-21T08:30:00","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-27T11:37:15","field":"status","from":"OK","to":"EXPIRADO"}]},{"ci":"","cliente":"562925","data":"2026-08-20","negociacao":"124236","valorPedido":501537.6,"receitaLiquida":423598.91,"valorMC":14307.84,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:40:42","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"672080","cliente":"7388229","data":"2026-08-21","negociacao":"124306","valorPedido":21120.0,"receitaLiquida":18399.74,"valorMC":138.06,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-24T08:32:31","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-08-26T08:51:09","field":"valorMC","from":91.2,"to":138.06},{"ts":"2026-09-02T11:19:15","field":"ci","from":"—","to":"672080"}]},{"ci":"","cliente":"REDE","data":"2026-08-21","negociacao":"124376","valorPedido":31002.0,"receitaLiquida":21544.5,"valorMC":978.0,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:42:21","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"10756574","data":"2026-08-21","negociacao":"124347","valorPedido":10140.0,"receitaLiquida":8189.82,"valorMC":234.0,"mcRecomposta":0.08,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:42:07","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"4581515","data":"2026-08-21","negociacao":"124400","valorPedido":9936.0,"receitaLiquida":8656.24,"valorMC":308.88,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:41:56","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"4048408","data":"2026-08-21","negociacao":"124327","valorPedido":52800.0,"receitaLiquida":44716.32,"valorMC":-1236.0,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:41:45","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"3724809","data":"2026-08-21","negociacao":"124353","valorPedido":9996.0,"receitaLiquida":6945.89,"valorMC":120.36,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:41:32","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"2423076","data":"2026-08-21","negociacao":"124412","valorPedido":397313.28,"receitaLiquida":335322.48,"valorMC":16773.12,"mcRecomposta":0.08,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:41:19","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"4773796","data":"2026-08-21","negociacao":"124430","valorPedido":39465.0,"receitaLiquida":34381.91,"valorMC":63.0,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-24T08:34:19","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"8488862","data":"2026-08-21","negociacao":"124440","valorPedido":10560.0,"receitaLiquida":9199.87,"valorMC":45.6,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-24T17:13:29","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"8811977","data":"2026-08-24","negociacao":"124548","valorPedido":66548.52,"receitaLiquida":57977.07,"valorMC":2724.48,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-24T17:09:53","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"10531822","data":"2026-08-24","negociacao":"124550","valorPedido":21048.0,"receitaLiquida":18338.98,"valorMC":572.48,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:44:33","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:11:47","field":"receitaLiquida","from":18337.02,"to":18338.98},{"ts":"2026-09-03T09:11:52","field":"valorMC","from":609.6,"to":572.48}]},{"ci":"","cliente":"7104448","data":"2026-08-24","negociacao":"124521","valorPedido":45397.44,"receitaLiquida":39550.25,"valorMC":1763.52,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-24T17:10:28","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T08:57:56","field":"status","from":"OK","to":"EXPIRADO"}]},{"ci":"","cliente":"2682052","data":"2026-08-24","negociacao":"124551","valorPedido":40197.6,"receitaLiquida":27933.34,"valorMC":630.0,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:44:21","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"9728305","data":"2026-08-24","negociacao":"124586","valorPedido":10560.0,"receitaLiquida":9199.87,"valorMC":45.6,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-24T17:10:54","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"6580720","data":"2026-08-24","negociacao":"124585","valorPedido":15840.0,"receitaLiquida":13799.81,"valorMC":0.0,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:55:39","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"2245934","data":"2026-08-24","negociacao":"124556","valorPedido":40204.8,"receitaLiquida":27938.89,"valorMC":637.2,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:44:01","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"6284601","data":"2026-08-24","negociacao":"124554","valorPedido":40204.8,"receitaLiquida":27938.89,"valorMC":637.2,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:43:26","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"6262931","data":"2026-08-24","negociacao":"124566","valorPedido":15727.5,"receitaLiquida":13701.8,"valorMC":81.47,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:43:14","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:15:08","field":"valorPedido","from":16110.0,"to":15727.5},{"ts":"2026-09-03T09:15:11","field":"receitaLiquida","from":14035.03,"to":13701.8},{"ts":"2026-09-03T09:15:15","field":"valorMC","from":347.4,"to":81.47}]},{"ci":"","cliente":"4622017","data":"2026-08-24","negociacao":"124557","valorPedido":21480.0,"receitaLiquida":18713.38,"valorMC":463.2,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-24T14:07:40","field":"mcRecomposta","from":0.0,"to":0.06},{"ts":"2026-08-31T11:55:24","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"10756574","data":"2026-08-24","negociacao":"124610","valorPedido":20280.0,"receitaLiquida":16379.65,"valorMC":777.38,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:42:52","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:19:20","field":"cliente","from":"900693","to":"10756574"},{"ts":"2026-09-03T09:20:31","field":"valorMC","from":483.6,"to":777.38}]},{"ci":"","cliente":"10055271","data":"2026-08-24","negociacao":"124546","valorPedido":51037.2,"receitaLiquida":44410.16,"valorMC":1212.0,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-24T14:28:49","field":"valorMC","from":1.21,"to":1212.0},{"ts":"2026-08-31T11:55:09","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"9728305","data":"2026-08-25","negociacao":"124685","valorPedido":15840.0,"receitaLiquida":13799.81,"valorMC":68.4,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:59:01","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"4581515","data":"2026-08-25","negociacao":"124794","valorPedido":10536.0,"receitaLiquida":9180.41,"valorMC":10.86,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-26T09:31:49","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:22:43","field":"receitaLiquida","from":9178.96,"to":9180.41},{"ts":"2026-09-03T09:22:47","field":"valorMC","from":26.4,"to":10.86}]},{"ci":"","cliente":"9446371","data":"2026-08-25","negociacao":"124739","valorPedido":31572.0,"receitaLiquida":27508.46,"valorMC":975.2,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:58:49","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:24:58","field":"receitaLiquida","from":27505.53,"to":27508.46},{"ts":"2026-09-03T09:25:01","field":"valorMC","from":914.4,"to":975.2}]},{"ci":"","cliente":"8177022","data":"2026-08-25","negociacao":"124772","valorPedido":198656.64,"receitaLiquida":167940.86,"valorMC":6794.68,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-25T12:06:02","field":"valorMC","from":6.81,"to":6814.08},{"ts":"2026-08-31T11:58:17","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:28:09","field":"receitaLiquida","from":167661.24,"to":167940.86},{"ts":"2026-09-03T09:28:13","field":"valorMC","from":6814.08,"to":6794.68}]},{"ci":"","cliente":"7104448","data":"2026-08-25","negociacao":"124783","valorPedido":31272.12,"receitaLiquida":27022.12,"valorMC":1179.34,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:58:05","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:37:38","field":"receitaLiquida","from":27010.86,"to":27022.12},{"ts":"2026-09-03T09:37:42","field":"valorMC","from":1218.36,"to":1179.34}]},{"ci":"","cliente":"6038955","data":"2026-08-25","negociacao":"124659","valorPedido":642564.3,"receitaLiquida":559802.02,"valorMC":21705.6,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:57:52","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"2682052","data":"2026-08-25","negociacao":"124699","valorPedido":13698.24,"receitaLiquida":9519.38,"valorMC":67.68,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-26T09:30:52","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"9254393","data":"2026-08-25","negociacao":"124707","valorPedido":134484.48,"receitaLiquida":107399.31,"valorMC":1497.6,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:57:39","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9592948","data":"2026-08-25","negociacao":"124719","valorPedido":17160.0,"receitaLiquida":13859.74,"valorMC":700.07,"mcRecomposta":0.07,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-27T14:02:29","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:41:11","field":"receitaLiquida","from":13859.7,"to":13859.74},{"ts":"2026-09-03T09:41:14","field":"valorMC","from":382.8,"to":700.07}]},{"ci":"","cliente":"608432","data":"2026-08-25","negociacao":"124676","valorPedido":10612.8,"receitaLiquida":7375.58,"valorMC":28.8,"mcRecomposta":0.08,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-27T14:02:02","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T08:58:19","field":"status","from":"OK","to":"EXPIRADO"}]},{"ci":"","cliente":"5967430","data":"2026-08-25","negociacao":"124672","valorPedido":257760.0,"receitaLiquida":224560.51,"valorMC":8121.6,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:57:29","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"6284601","data":"2026-08-25","negociacao":"124704","valorPedido":13698.24,"receitaLiquida":9519.38,"valorMC":67.68,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-26T09:29:51","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"4583079","data":"2026-08-25","negociacao":"124787","valorPedido":52620.0,"receitaLiquida":40589.75,"valorMC":348.0,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:57:18","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"6336236","data":"2026-08-25","negociacao":"124688","valorPedido":11277.6,"receitaLiquida":9825.05,"valorMC":384.0,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:57:07","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"2245934","data":"2026-08-25","negociacao":"124702","valorPedido":13458.24,"receitaLiquida":9352.77,"valorMC":50.88,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-26T09:29:15","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"2315791","data":"2026-08-25","negociacao":"124689","valorPedido":11757.6,"receitaLiquida":8171.64,"valorMC":91.2,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:56:56","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"900640","data":"2026-08-25","negociacao":"124705","valorPedido":42560.1,"receitaLiquida":37078.36,"valorMC":920.7,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:56:45","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"4773796","data":"2026-08-25","negociacao":"124942","valorPedido":28941.0,"receitaLiquida":25216.09,"valorMC":-60.58,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-27T14:00:49","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:46:18","field":"receitaLiquida","from":25213.4,"to":25216.09},{"ts":"2026-09-03T09:46:21","field":"valorMC","from":46.2,"to":-60.58}]},{"ci":"","cliente":"1638612","data":"2026-08-25","negociacao":"124841","valorPedido":10524.0,"receitaLiquida":9169.49,"valorMC":283.82,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:56:10","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:50:18","field":"receitaLiquida","from":9168.51,"to":9169.49},{"ts":"2026-09-03T09:50:21","field":"valorMC","from":304.8,"to":283.82}]},{"ci":"","cliente":"","data":"2026-08-25","negociacao":"124915","valorPedido":30759.48,"receitaLiquida":21368.63,"valorMC":779.76,"mcRecomposta":0.08,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-26T09:28:13","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"2809884","data":"2026-08-25","negociacao":"124865","valorPedido":10524.0,"receitaLiquida":9169.49,"valorMC":294.23,"mcRecomposta":0.06,"status":"OK","mes":"2026-08","changeLog":[{"ts":"2026-08-27T14:00:19","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:52:31","field":"receitaLiquida","from":9168.51,"to":9169.49},{"ts":"2026-09-03T09:52:34","field":"valorMC","from":304.8,"to":294.23}]},{"ci":"","cliente":"5967430","data":"2026-08-25","negociacao":"124875","valorPedido":539357.28,"receitaLiquida":463855.68,"valorMC":14710.08,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-31T11:55:51","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"6262931","data":"2026-08-26","negociacao":"124868","valorPedido":22330.8,"receitaLiquida":18911.95,"valorMC":649.2,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-28T08:57:20","field":"valorPedido","from":21720.0,"to":22330.8},{"ts":"2026-08-28T08:57:24","field":"receitaLiquida","from":18922.46,"to":18911.95},{"ts":"2026-08-28T08:57:29","field":"valorMC","from":662.4,"to":649.2},{"ts":"2026-08-31T12:01:14","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9507452","data":"2026-08-26","negociacao":"125025","valorPedido":635564.16,"receitaLiquida":553703.5,"valorMC":19810.56,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-09-01T08:56:15","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9248006","data":"2026-08-26","negociacao":"125053","valorPedido":21115.2,"receitaLiquida":18395.56,"valorMC":259.2,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:38:19","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"8811977","data":"2026-08-26","negociacao":"124970","valorPedido":66548.52,"receitaLiquida":57977.07,"valorMC":2724.48,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-08-31T12:00:53","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9796911","data":"2026-08-26","negociacao":"124899","valorPedido":198656.64,"receitaLiquida":167661.24,"valorMC":4193.28,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-26T13:54:46","field":"valorPedido","from":16061.4,"to":198656.64},{"ts":"2026-08-26T13:54:52","field":"receitaLiquida","from":13939.77,"to":6.0},{"ts":"2026-08-26T13:54:58","field":"receitaLiquida","from":6.0,"to":167661.24},{"ts":"2026-08-26T13:55:02","field":"valorMC","from":439.8,"to":4193.28},{"ts":"2026-08-26T13:55:27","field":"mcRecomposta","from":0.06,"to":0.07},{"ts":"2026-08-31T12:00:42","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"9507452","data":"2026-08-26","negociacao":"125026","valorPedido":198656.64,"receitaLiquida":167661.24,"valorMC":4193.28,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-09-01T08:56:03","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"608432","data":"2026-08-26","negociacao":"125003","valorPedido":10612.8,"receitaLiquida":7375.58,"valorMC":28.8,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:39:07","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"2245934 rede","data":"2026-08-26","negociacao":"124995","valorPedido":73047.0,"receitaLiquida":50761.26,"valorMC":1933.8,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-08-27T11:39:20","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"7647844","data":"2026-08-26","negociacao":"125018","valorPedido":45397.44,"receitaLiquida":39560.4,"valorMC":2710.89,"mcRecomposta":0.06,"status":"SEM_RECOMPOSICAO","mes":"2026-08","changeLog":[{"ts":"2026-08-27T17:42:36","field":"valorMC","from":1013.76,"to":2407.68},{"ts":"2026-08-27T17:42:41","field":"valorPedido","from":46453.44,"to":45397.44},{"ts":"2026-08-27T17:42:46","field":"receitaLiquida","from":40470.24,"to":39550.25},{"ts":"2026-08-31T11:59:53","field":"valorMC","from":2407.68,"to":125018.0},{"ts":"2026-08-31T12:00:11","field":"valorMC","from":125018.0,"to":95.04},{"ts":"2026-08-31T12:00:18","field":"status","from":"EM_PROCESSO","to":"OK"},{"ts":"2026-09-03T09:54:33","field":"receitaLiquida","from":39550.25,"to":39560.4},{"ts":"2026-09-03T09:54:36","field":"valorMC","from":95.04,"to":2710.89},{"ts":"2026-09-03T09:54:46","field":"status","from":"OK","to":"SEM_RECOMPOSICAO"}]},{"ci":"","cliente":"9507452","data":"2026-08-26","negociacao":"125029","valorPedido":221575.2,"receitaLiquida":187003.93,"valorMC":6837.6,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-09-01T08:55:52","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"6932183","data":"2026-08-26","negociacao":"125038","valorPedido":23754.72,"receitaLiquida":20695.11,"valorMC":84.48,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-09-01T08:55:40","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"7572485","data":"2026-08-28","negociacao":"125442","valorPedido":15836.4,"receitaLiquida":13796.67,"valorMC":270.0,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-08","changeLog":[{"ts":"2026-09-01T08:55:17","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"9592948","data":"2026-08-28","negociacao":"125311","valorPedido":42867.0,"receitaLiquida":36178.68,"valorMC":561.0,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-08","changeLog":[{"ts":"2026-09-03T10:14:12","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"6932183","data":"2026-09-02","negociacao":"125726","valorPedido":23158.08,"receitaLiquida":20175.32,"valorMC":5.28,"mcRecomposta":0.06,"status":"SUBSTITUIDA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:27:43","field":"status","from":"EM_PROCESSO","to":"SUBSTITUIDA"}]},{"ci":"","cliente":"9343630","data":"2026-09-02","negociacao":"125885","valorPedido":13499.4,"receitaLiquida":11640.71,"valorMC":705.46,"mcRecomposta":0.06,"status":"SEM_RECOMPOSICAO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:28:48","field":"status","from":"EM_PROCESSO","to":"SEM_RECOMPOSICAO"}]},{"ci":"","cliente":"8830838","data":"2026-09-02","negociacao":"126219","valorPedido":31726.2,"receitaLiquida":27406.45,"valorMC":97.68,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:35:10","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"5967430","data":"2026-09-02","negociacao":"125646","valorPedido":635564.16,"receitaLiquida":553703.5,"valorMC":19662.72,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:03:06","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"10029697","data":"2026-09-02","negociacao":"125956","valorPedido":10524.0,"receitaLiquida":9168.51,"valorMC":302.4,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:03:15","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"8830838","data":"2026-09-02","negociacao":"126201","valorPedido":23152.8,"receitaLiquida":20170.72,"valorMC":84.48,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:03:17","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"9248006","data":"2026-09-02","negociacao":"126138","valorPedido":26310.0,"receitaLiquida":22921.27,"valorMC":498.0,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:03:18","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"8957007","data":"2026-09-02","negociacao":"125822","valorPedido":45397.44,"receitaLiquida":39560.4,"valorMC":1049.54,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:48","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"5275400","data":"2026-09-02","negociacao":"125795","valorPedido":10776.0,"receitaLiquida":9389.49,"valorMC":115.57,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:50","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"4048408","data":"2026-09-02","negociacao":"125887","valorPedido":51648.0,"receitaLiquida":44997.72,"valorMC":-739.91,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:51","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"2384450","data":"2026-09-02","negociacao":"126002","valorPedido":10507.2,"receitaLiquida":9154.18,"valorMC":-13.83,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:53","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"9248006","data":"2026-09-02","negociacao":"126198","valorPedido":17432.4,"receitaLiquida":15188.43,"valorMC":761.31,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:54","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"2245934 - rede","data":"2026-09-03","negociacao":"126355","valorPedido":11314.8,"receitaLiquida":7872.65,"valorMC":327.6,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:03:02","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"4048408","data":"2026-09-03","negociacao":"126274","valorPedido":16810.56,"receitaLiquida":13424.91,"valorMC":112.32,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:03:03","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"5771830","data":"2026-09-03","negociacao":"126370","valorPedido":69458.4,"receitaLiquida":60512.16,"valorMC":1314.72,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:03:04","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"1715081","data":"2026-09-04","negociacao":"126539","valorPedido":15588.0,"receitaLiquida":12590.04,"valorMC":360.0,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:35:07","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"2245934","data":"2026-09-04","negociacao":"125740","valorPedido":61776.0,"receitaLiquida":42987.19,"valorMC":0.0,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:35:09","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9371764","data":"2026-09-04","negociacao":"126438","valorPedido":15786.0,"receitaLiquida":13752.76,"valorMC":298.8,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:02:49","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"1715081  - rede","data":"2026-09-04","negociacao":"126541","valorPedido":52620.0,"receitaLiquida":45842.54,"valorMC":1512.0,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:02:51","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"1715081","data":"2026-09-04","negociacao":"126759","valorPedido":15588.0,"receitaLiquida":12590.04,"valorMC":360.0,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:03:00","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"8177022","data":"2026-09-04","negociacao":"126366","valorPedido":397313.28,"receitaLiquida":335881.72,"valorMC":7182.78,"mcRecomposta":0.07,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:46","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"7647844","data":"2026-09-04","negociacao":"126615","valorPedido":69458.4,"receitaLiquida":60518.62,"valorMC":1830.72,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:46","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"2423076","data":"2026-09-08","negociacao":"126728","valorPedido":120859.2,"receitaLiquida":102002.14,"valorMC":2620.8,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:35:03","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9051274","data":"2026-09-08","negociacao":"126780","valorPedido":11320.8,"receitaLiquida":9862.68,"valorMC":398.4,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:35:05","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"6262931","data":"2026-09-08","negociacao":"126876","valorPedido":10852.8,"receitaLiquida":9191.24,"valorMC":120.0,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:34","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"6932183","data":"2026-09-08","negociacao":"126785","valorPedido":23152.8,"receitaLiquida":20172.87,"valorMC":113.14,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:35","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"3630616","data":"2026-09-08","negociacao":"126924","valorPedido":10524.0,"receitaLiquida":9.16851,"valorMC":0.0,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:38","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"1638612","data":"2026-09-09","negociacao":"127043","valorPedido":23334.0,"receitaLiquida":20328.58,"valorMC":973.2,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:35:00","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9051274","data":"2026-09-09","negociacao":"127138","valorPedido":10605.6,"receitaLiquida":9239.6,"valorMC":21.6,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:35:02","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"9687419 - REDE","data":"2026-09-09","negociacao":"127243","valorPedido":76065.6,"receitaLiquida":63543.3,"valorMC":1372.8,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:02:48","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"7647844","data":"2026-09-09","negociacao":"126779","valorPedido":23152.8,"receitaLiquida":20170.72,"valorMC":665.28,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:32","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"9248006","data":"2026-09-09","negociacao":"127198","valorPedido":24953.4,"receitaLiquida":21582.65,"valorMC":952.2,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:33","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"8811977","data":"2026-09-10","negociacao":"127627","valorPedido":755820.0,"receitaLiquida":658470.38,"valorMC":23040.0,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:29:56","field":"status","from":"EM_PROCESSO","to":"REINICIADA"},{"ts":"2026-09-21T15:04:53","field":"status","from":"REINICIADA","to":"EXPIRADO"}]},{"ci":"","cliente":"9913641","data":"2026-09-10","negociacao":"127520","valorPedido":22698.72,"receitaLiquida":19775.12,"valorMC":496.32,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:34:58","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"10526552","data":"2026-09-10","negociacao":"127356","valorPedido":492069.6,"receitaLiquida":415294.44,"valorMC":4514.4,"mcRecomposta":0.08,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:02:45","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"7802971","data":"2026-09-10","negociacao":"127329","valorPedido":492069.6,"receitaLiquida":415294.44,"valorMC":15184.8,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:02:46","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"9247236","data":"2026-09-10","negociacao":"127309","valorPedido":10524.0,"receitaLiquida":9168.51,"valorMC":62.4,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:26","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"1638612","data":"2026-09-10","negociacao":"127322","valorPedido":10524.0,"receitaLiquida":9168.51,"valorMC":199.2,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:27","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"9051274","data":"2026-09-10","negociacao":"127302","valorPedido":11160.0,"receitaLiquida":9722.59,"valorMC":374.4,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:28","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"2423076","data":"2026-09-10","negociacao":"127325","valorPedido":120859.2,"receitaLiquida":102002.14,"valorMC":504.0,"mcRecomposta":0.08,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:29","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"8830838","data":"2026-09-10","negociacao":"127516","valorPedido":13681.2,"receitaLiquida":11919.06,"valorMC":184.08,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:31","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"7802971","data":"2026-09-11","negociacao":"127691","valorPedido":377910.0,"receitaLiquida":329235.19,"valorMC":7740.0,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:34:56","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"4414624","data":"2026-09-11","negociacao":"127648","valorPedido":79754.4,"receitaLiquida":69482.03,"valorMC":834.48,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:02:40","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"4414624","data":"2026-09-11","negociacao":"127647","valorPedido":22313.79,"receitaLiquida":19527.83,"valorMC":842.4,"mcRecomposta":0.08,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:02:42","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"8196563","data":"2026-09-11","negociacao":"127750","valorPedido":15588.0,"receitaLiquida":12809.3,"valorMC":252.0,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:02:43","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"9385223","data":"2026-09-11","negociacao":"127681","valorPedido":87787.8,"receitaLiquida":76480.73,"valorMC":1080.0,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:24","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"5967430","data":"2026-09-11","negociacao":"127703","valorPedido":231372.84,"receitaLiquida":200045.33,"valorMC":2957.76,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:25","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"9371764","data":"2026-09-15","negociacao":"128201","valorPedido":26394.0,"receitaLiquida":22994.45,"valorMC":834.0,"mcRecomposta":0.06,"status":"EXPIRADO","mes":"2026-09","changeLog":[{"ts":"2026-09-21T10:52:38","field":"status","from":"EM_PROCESSO","to":"CANCELADO"},{"ts":"2026-09-21T15:04:05","field":"status","from":"CANCELADO","to":"EM_PROCESSO"},{"ts":"2026-09-21T15:05:10","field":"status","from":"EM_PROCESSO","to":"EXPIRADO"}]},{"ci":"","cliente":"1708117","data":"2026-09-15","negociacao":"128130","valorPedido":190713.6,"receitaLiquida":156717.23,"valorMC":2956.8,"mcRecomposta":0.06,"status":"REPROVADA","mes":"2026-09","changeLog":[{"ts":"2026-09-21T11:02:38","field":"status","from":"EM_PROCESSO","to":"REPROVADA"}]},{"ci":"","cliente":"9248006","data":"2026-09-15","negociacao":"128219","valorPedido":21048.0,"receitaLiquida":18337.02,"valorMC":403.2,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:23","field":"status","from":"EM_PROCESSO","to":"OK"}]},{"ci":"","cliente":"9371764","data":"2026-09-17","negociacao":"128772","valorPedido":25986.96,"receitaLiquida":22632.95,"valorMC":25.08,"mcRecomposta":0.06,"status":"OK","mes":"2026-09","changeLog":[{"ts":"2026-09-21T15:03:22","field":"status","from":"EM_PROCESSO","to":"OK"}]}]},{"name":"OMO","budgets":{"2026-03":100000},"currentMonth":"2026-03","entries":[{"ci":"655011","cliente":"10337725","data":"2026-03-05","negociacao":"93370","valorPedido":359721.6,"receitaLiquida":303596.04,"valorMC":-168.0,"mcRecomposta":0.07,"status":"OK","mes":"2026-03"},{"ci":"","cliente":"8177022","data":"2026-03-06","negociacao":"93378","valorPedido":76211.52,"receitaLiquida":64320.62,"valorMC":6.43,"mcRecomposta":0.08,"status":"REPROVADA","mes":"2026-03"},{"ci":"","cliente":"6265188","data":"2026-03-06","negociacao":"93551","valorPedido":629512.8,"receitaLiquida":531293.07,"valorMC":-2922.11,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-03"},{"ci":"","cliente":"8177022","data":"2026-03-09","negociacao":"93720","valorPedido":42824.0,"receitaLiquida":36142.39,"valorMC":-198.78,"mcRecomposta":0.09,"status":"REPROVADA","mes":"2026-03"},{"ci":"","cliente":"8177022","data":"2026-03-09","negociacao":"93713","valorPedido":214327.68,"receitaLiquida":180887.2,"valorMC":1302.39,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-03"},{"ci":"","cliente":"6265188","data":"2026-03-09","negociacao":"93736","valorPedido":623044.8,"receitaLiquida":525834.24,"valorMC":-8065.6,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-03"},{"ci":"655011","cliente":"2255307","data":"2026-03-10","negociacao":"94082","valorPedido":119160.0,"receitaLiquida":82599.16,"valorMC":2288.0,"mcRecomposta":0.07,"status":"OK","mes":"2026-03"},{"ci":"","cliente":"6265188","data":"2026-03-10","negociacao":"93986","valorPedido":637015.68,"receitaLiquida":537625.31,"valorMC":-887.04,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-03"},{"ci":"","cliente":"10337725","data":"2026-03-11","negociacao":"94554","valorPedido":179860.8,"receitaLiquida":151798.02,"valorMC":-84.0,"mcRecomposta":0.07,"status":"EXPIRADO","mes":"2026-03"},{"ci":"","cliente":"10053540","data":"2026-03-16","negociacao":"95422","valorPedido":155879.36,"receitaLiquida":151798.02,"valorMC":6254.08,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-03"},{"ci":"655011","cliente":"10053540","data":"2026-03-16","negociacao":"95543","valorPedido":155879.36,"receitaLiquida":131558.28,"valorMC":-78.93,"mcRecomposta":0.07,"status":"OK","mes":"2026-03"},{"ci":"655011","cliente":"10053540","data":"2026-03-17","negociacao":"95586","valorPedido":179860.8,"receitaLiquida":151798.02,"valorMC":-84.0,"mcRecomposta":0.07,"status":"OK","mes":"2026-03"},{"ci":"","cliente":"10053540","data":"2026-03-27","negociacao":"97967","valorPedido":179860.8,"receitaLiquida":151798.02,"valorMC":440.21,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-03"},{"ci":"","cliente":"10053540","data":"2026-03-31","negociacao":"98318","valorPedido":169764.0,"receitaLiquida":143276.57,"valorMC":-11204.23,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-03"},{"ci":"","cliente":"10053540","data":"2026-04-02","negociacao":"98437","valorPedido":424410.0,"receitaLiquida":343863.77,"valorMC":-26890.15,"mcRecomposta":0.07,"status":"REPROVADA","mes":"2026-03"}]},{"name":"Diageo Setembro","budgets":{"2026-09":74394.59},"currentMonth":"2026-09","entries":[]},{"name":"Nova Verba1","budgets":{},"currentMonth":"2026-09","entries":[]}]};
+
+const STATUS_LIST = [
+  {v:'OK', l:'OK'},
+  {v:'EM_PROCESSO', l:'Em processo'},
+  {v:'REPROVADA', l:'Reprovada'},
+  {v:'REINICIADA', l:'Reiniciada'},
+  {v:'SUBSTITUIDA', l:'Substituída'},
+  {v:'EXPIRADO', l:'Expirado'},
+  {v:'CANCELADO', l:'Cancelado'},
+  {v:'SEM_RECOMPOSICAO', l:'Sem recomposição'},
+];
+const STATUS_LABEL = Object.fromEntries(STATUS_LIST.map(s=>[s.v,s.l]));
+
+const STORAGE_KEY = 'margem:funds:v2';
+let state = null; // {funds:[{id,name,budgets,currentMonth,entries}], activeId, deletedSeedNames}
+
+function uid(){ return Math.random().toString(36).slice(2,9); }
+
+function monthLabel(ym){
+  if(!ym) return '—';
+  ym = String(ym);
+  const [y,m] = ym.split('-');
+  const meses = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+  const idx = parseInt(m,10)-1;
+  return (meses[idx]||m) + '/' + y;
+}
+function todayISO(){
+  return new Date().toISOString().slice(0,10);
+}
+function mesOf(entry){
+  return entry.mes || (entry.data||'').slice(0,7);
+}
+
+function defaultState(){
+  const funds = (EMBEDDED_SEED.funds||[]).map(f=>({
+    id: uid(),
+    name: f.name,
+    budgets: {...f.budgets},
+    currentMonth: f.currentMonth,
+    entries: f.entries.map(e=>({id:uid(), changeLog:[], ...e}))
+  }));
+  return { activeId: funds.length ? funds[0].id : null, funds, deletedSeedNames: [] };
+}
+
+const SYNCABLE_FIELDS = ['ci','valorPedido','receitaLiquida','valorMC','mcRecomposta','status','mes'];
+function entryIdentityKey(e){
+  return (e.negociacao||'')+'|'+(e.data||'')+'|'+(e.cliente||'');
+}
+
+// A seed fund is any fund whose name matches one embedded in EMBEDDED_SEED.
+function isSeedFundName(name){
+  return (EMBEDDED_SEED.funds||[]).some(s=>s.name===name);
+}
+
+function mergeNewSeedEntries(){
+  let added = 0, updated = 0, skipped = 0, budgetsUpdated = 0;
+  if(!state.deletedSeedNames) state.deletedSeedNames = [];
+  (EMBEDDED_SEED.funds||[]).forEach(seedFund=>{
+    // FIX: respect funds the user has deleted — do not resurrect them on reload.
+    if(state.deletedSeedNames.includes(seedFund.name)) return;
+    let fund = state.funds.find(f=>f.name===seedFund.name);
+    if(!fund){
+      fund = { id: uid(), name: seedFund.name, budgets:{...seedFund.budgets}, currentMonth: seedFund.currentMonth, entries: [], totalFilter:null };
+      state.funds.push(fund);
+    }
+    if(!fund.budgets) fund.budgets = {};
+    const byKey = new Map(fund.entries.filter(e=>e.negociacao).map(e=>[entryIdentityKey(e), e]));
+    (seedFund.entries||[]).forEach(se=>{
+      const key = entryIdentityKey(se);
+      if(se.negociacao && byKey.has(key)){
+        const existing = byKey.get(key);
+        if(existing.changeLog && existing.changeLog.length>0){
+          skipped++;
+          return;
+        }
+        let changed = false;
+        SYNCABLE_FIELDS.forEach(f=>{
+          if(JSON.stringify(existing[f]) !== JSON.stringify(se[f])){
+            existing[f] = se[f];
+            changed = true;
+          }
+        });
+        if(changed) updated++;
+        return;
+      }
+      fund.entries.push({ id: uid(), changeLog:[], ...se });
+      added++;
+    });
+    Object.keys(seedFund.budgets||{}).forEach(m=>{
+      if(fund.budgets[m] !== seedFund.budgets[m]){
+        fund.budgets[m] = seedFund.budgets[m];
+        budgetsUpdated++;
+      }
+    });
+  });
+  if(!state.activeId && state.funds.length) state.activeId = state.funds[0].id;
+  return { added, updated, skipped, budgetsUpdated };
+}
+
+async function loadState(){
+  try{
+    const res = await window.storage.get(STORAGE_KEY, true);
+    if(res && res.value){
+      state = JSON.parse(res.value);
+      if(!state.deletedSeedNames) state.deletedSeedNames = [];
+      state.funds.forEach(f=>f.entries.forEach(e=>{ if(!e.changeLog) e.changeLog = []; }));
+      if(!state.activeId && state.funds.length) state.activeId = state.funds[0].id;
+      return;
+    }
+  }catch(e){ /* not found yet */ }
+  state = defaultState();
+  state.activeId = state.funds[0].id;
+}
+
+let saveTimer = null;
+function saveState(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(()=>attemptSave(0), 250);
+}
+
+async function attemptSave(retryCount){
+  try{
+    await window.storage.set(STORAGE_KEY, JSON.stringify(state), true);
+  }catch(e){
+    if(retryCount < 2){
+      setTimeout(()=>attemptSave(retryCount+1), 1000*(retryCount+1));
+    } else {
+      showToast('Não foi possível salvar automaticamente. Suas alterações podem se perder se você sair da página.', {
+        sticky:true,
+        actionLabel:'Tentar novamente',
+        actionFn: ()=>attemptSave(0)
+      });
+    }
+  }
+}
+
+// --- Portable storage shim -------------------------------------------------
+// The original app expected a host-provided `window.storage`. To make this a
+// standalone site, fall back to localStorage when that API is unavailable.
+if(!(window.storage && typeof window.storage.get === 'function')){
+  window.storage = {
+    async get(key){
+      try{ const v = localStorage.getItem(key); return v===null ? null : { value: v }; }
+      catch(e){ return null; }
+    },
+    async set(key, value){
+      try{ localStorage.setItem(key, value); return true; }
+      catch(e){ throw e; }
+    }
+  };
+}
+
+let toastHideTimer = null;
+function showToast(msg, opts){
+  opts = opts || {};
+  const t = document.getElementById('toast');
+  t.innerHTML = '';
+  const span = document.createElement('span');
+  span.textContent = msg;
+  t.appendChild(span);
+  if(opts.actionLabel && opts.actionFn){
+    const btn = document.createElement('button');
+    btn.className = 'toast-action';
+    btn.textContent = opts.actionLabel;
+    btn.onclick = ()=>{ t.classList.remove('show'); opts.actionFn(); };
+    t.appendChild(btn);
+  }
+  t.classList.add('show');
+  clearTimeout(toastHideTimer);
+  if(!opts.sticky){
+    toastHideTimer = setTimeout(()=>t.classList.remove('show'), opts.duration||2200);
+  }
+}
+
+function fmtCurrency(n){
+  if(isNaN(n)) n = 0;
+  return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+}
+function fmtCompact(n){
+  if(isNaN(n)) n = 0;
+  const abs = Math.abs(n);
+  if(abs >= 1000000) return (n/1000000).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}) + 'M';
+  if(abs >= 1000) return (n/1000).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}) + 'k';
+  return n.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:0});
+}
+function fmtContabil(n){
+  if(isNaN(n)) n = 0;
+  if(n === 0) return 'R$ -';
+  const abs = Math.abs(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+  return n < 0 ? '(' + abs + ')' : abs;
+}
+function parseContabil(str){
+  if(str==null) return 0;
+  let s = String(str).trim();
+  if(s==='' || s==='R$ -' || s==='-') return 0;
+  let neg = false;
+  if(s.startsWith('(') && s.endsWith(')')){ neg = true; s = s.slice(1,-1); }
+  if(s.startsWith('-')){ neg = true; s = s.slice(1); }
+  s = s.replace(/R\$/g,'').trim();
+  s = s.replace(/\./g,'').replace(',', '.');
+  let n = parseFloat(s);
+  if(isNaN(n)) n = 0;
+  return neg ? -n : n;
+}
+function fmtEditable(n){
+  if(isNaN(n)) n = 0;
+  return n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function fmtPct(n){
+  if(isNaN(n)) n = 0;
+  return (n*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}) + '%';
+}
+function fmtPctEditable(n){
+  if(isNaN(n)) n = 0;
+  return (n*100).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function parsePercent(str){
+  if(str==null) return 0;
+  let s = String(str).trim().replace('%','').trim();
+  if(s==='') return 0;
+  s = s.replace(/\./g,'').replace(',', '.');
+  let n = parseFloat(s);
+  if(isNaN(n)) n = 0;
+  return n/100;
+}
+
+function calcEntry(e){
+  const receita = Number(e.receitaLiquida)||0;
+  const valorMC = Number(e.valorMC)||0;
+  const targetPct = Number(e.mcRecomposta)||0;
+  const mcAtualPct = receita !== 0 ? (valorMC/receita) : 0;
+  const raw = (receita*targetPct) - valorMC;
+  const valorARecompor = raw > 0 ? raw : 0;
+  return {mcAtualPct, valorARecompor, raw};
+}
+
+function activeFund(){
+  return state.funds.find(f=>f.id===state.activeId) || state.funds[0];
+}
+
+function renderTabs(){
+  const tabs = document.getElementById('tabs');
+  tabs.innerHTML = '';
+  state.funds.forEach(f=>{
+    const b = document.createElement('div');
+    b.className = 'tab' + (f.id===state.activeId ? ' active':'');
+    b.textContent = f.name;
+    b.onclick = ()=>{ state.activeId = f.id; renderAll(); };
+    tabs.appendChild(b);
+  });
+  const add = document.createElement('div');
+  add.className = 'tab tab-add';
+  add.textContent = '+ nova verba';
+  add.onclick = ()=>{
+    const nf = {id:uid(), name:'Nova Verba', budgets:{}, currentMonth: todayISO().slice(0,7), entries:[]};
+    state.funds.push(nf);
+    state.activeId = nf.id;
+    saveState();
+    renderAll();
+  };
+  tabs.appendChild(add);
+}
+
+function allMonthsOf(fund){
+  const set = new Set(Object.keys(fund.budgets||{}));
+  fund.entries.forEach(e=>{ const m = mesOf(e); if(m) set.add(m); });
+  set.add(fund.currentMonth);
+  return Array.from(set).sort();
+}
+
+function monthTotals(fund, ym){
+  const inMonth = fund.entries.filter(e=>mesOf(e)===ym);
+  const ok = inMonth.filter(e=>e.status==='OK');
+  const comprometido = ok.reduce((s,e)=>s+calcEntry(e).valorARecompor,0);
+  const budget = Number((fund.budgets||{})[ym]) || 0;
+  const hasBudget = (fund.budgets||{})[ym] !== undefined;
+  return { comprometido, budget, hasBudget, saldo: budget - comprometido, count: inMonth.length };
+}
+
+const STALLED_STATUSES = ['EM_PROCESSO','REINICIADA'];
+const STALLED_DAYS = 7;
+function daysSince(dateStr){
+  if(!dateStr) return null;
+  const then = new Date(dateStr+'T00:00:00');
+  if(isNaN(then.getTime())) return null;
+  const now = new Date();
+  return Math.floor((now - then) / 86400000);
+}
+function stalledEntries(fund){
+  return fund.entries.filter(e=>{
+    if(!STALLED_STATUSES.includes(e.status)) return false;
+    const d = daysSince(e.data);
+    return d !== null && d > STALLED_DAYS;
+  }).sort((a,b)=> (daysSince(b.data)||0) - (daysSince(a.data)||0));
+}
+
+function renderFund(){
+  const area = document.getElementById('fund-area');
+  const fund = activeFund();
+  if(!fund){ area.innerHTML = '<div class="empty">Nenhuma verba cadastrada.</div>'; return; }
+
+  const cur = fund.currentMonth;
+  if(!fund.totalFilter) fund.totalFilter = { mes: cur, status: 'OK' };
+  const t = monthTotals(fund, cur);
+  const hasBudgetCur = (fund.budgets||{})[cur] !== undefined;
+  const budgetVal = (fund.budgets||{})[cur] ?? 0;
+  const usedPct = budgetVal>0 ? Math.min(100,(t.comprometido/budgetVal)*100) : 0;
+  let gaugeColor = 'var(--ok)';
+  let saldoClass = 'saldo-ok';
+  if(usedPct>=70 && usedPct<90){ gaugeColor='var(--pending)'; saldoClass='saldo-warn'; }
+  if(usedPct>=90){ gaugeColor='var(--reject)'; saldoClass='saldo-bad'; }
+  if(t.saldo<0){ saldoClass='saldo-bad'; }
+  const saldoDisplay = hasBudgetCur ? fmtCurrency(t.saldo) : 'orçamento não definido';
+  const saldoDisplayClass = hasBudgetCur ? saldoClass : '';
+
+  const months = allMonthsOf(fund);
+  const historyRows = months.map(m=>{
+    const mt = monthTotals(fund, m);
+    const isCurrent = m===cur;
+    return `<tr class="${isCurrent?'hist-current':''}">
+      <td>${monthLabel(m)}${isCurrent?' <span class="stamp" style="transform:none;font-size:9px;padding:2px 6px;">atual</span>':''}</td>
+      <td>${fmtCurrency(mt.budget)}</td>
+      <td>${fmtCurrency(mt.comprometido)}</td>
+      <td>${fmtCurrency(mt.saldo)}</td>
+      <td>${mt.count}</td>
+    </tr>`;
+  }).join('');
+
+  const stalled = stalledEntries(fund);
+  let budgetAlertHtml = '';
+  if(hasBudgetCur){
+    if(usedPct>=100){
+      budgetAlertHtml = `<div class="alert-banner alert-bad"><span class="alert-icon">⛔</span><span>Orçamento de ${monthLabel(cur)} estourado: ${usedPct.toFixed(1)}% comprometido (saldo ${fmtCurrency(t.saldo)}).</span></div>`;
+    } else if(usedPct>=80){
+      budgetAlertHtml = `<div class="alert-banner alert-warn"><span class="alert-icon">⚠️</span><span>Atenção: ${usedPct.toFixed(1)}% do orçamento de ${monthLabel(cur)} já está comprometido.</span></div>`;
+    }
+  }
+  let stalledAlertHtml = '';
+  if(stalled.length>0){
+    const names = stalled.slice(0,6).map(e=>`<button class="stalled-link" data-jump="${escapeAttr(e.negociacao||'')}">${escapeAttr(e.negociacao||'—')}</button>`).join(', ');
+    const extra = stalled.length>6 ? ` e mais ${stalled.length-6}` : '';
+    stalledAlertHtml = `<div class="alert-banner alert-warn"><span class="alert-icon">⏱️</span><span><b>${stalled.length}</b> negociaç${stalled.length>1?'ões':'ão'} parada${stalled.length>1?'s':''} há mais de ${STALLED_DAYS} dias (Em processo/Reiniciada): ${names}${extra}. <i style="font-weight:400;">Clique no número para localizar.</i></span></div>`;
+  }
+
+  area.innerHTML = `
+    <div class="form-card">
+      <p class="form-title">Nova negociação</p>
+      <div class="form-grid" id="new-entry-form">
+        <div class="field"><label>CI</label><input id="f-ci" placeholder="655011"></div>
+        <div class="field"><label>Cliente</label><input id="f-cliente" placeholder="cód. cliente"></div>
+        <div class="field"><label>Data</label><input id="f-data" type="date" value="${todayISO()}"></div>
+        <div class="field"><label>Negociação</label><input id="f-negociacao" placeholder="nº pedido"></div>
+        <div class="field"><label>Valor Pedido (R$)</label><input id="f-pedido" type="number" step="0.01"></div>
+        <div class="field"><label>Receita Líquida (R$)</label><input id="f-receita" type="number" step="0.01"></div>
+        <div class="field"><label>Valor MC (R$)</label><input id="f-mc" type="number" step="0.01"></div>
+        <div class="field"><label>MC Recomposta alvo (%)</label><input id="f-target" type="number" step="0.01" placeholder="7"></div>
+      </div>
+      <div class="form-actions">
+        <button class="primary" id="btn-add-entry">+ Adicionar negociação</button>
+      </div>
+    </div>
+
+    <div class="fund-card">
+      ${budgetAlertHtml}
+      ${stalledAlertHtml}
+      <div class="fund-head">
+        <div>
+          <div class="fund-name-row">
+            <input class="fund-name" id="fund-name-input" value="${escapeAttr(fund.name)}">
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <button class="ghost small" id="btn-export-quadro">⬇ Exportar quadro da verba</button>
+            <button class="ghost small" id="btn-print-quadro">📄 Baixar resumo em PDF</button>
+            ${state.funds.length>1 ? `<button class="ghost small" id="btn-del-fund">Excluir esta verba</button>` : ''}
+          </div>
+        </div>
+        <div class="stat-row">
+          <div class="stat">
+            <label>Mês de referência (ciclo atual)</label>
+            <input class="budget-input" id="month-input" type="month" value="${cur}" style="font-size:15px;width:190px;">
+          </div>
+          <div class="stat">
+            <label>Orçamento do mês</label>
+            <input class="budget-input" id="budget-input" data-type="currency" type="text" inputmode="decimal" value="${fmtContabil(budgetVal)}">
+          </div>
+          <div class="stat">
+            <label>Recomposto no mês (status OK)</label>
+            <div class="val">${fmtCurrency(t.comprometido)}</div>
+          </div>
+          <div class="stat">
+            <label>Saldo disponível no mês</label>
+            <div class="val ${saldoDisplayClass}" style="${hasBudgetCur?'':'font-size:14px;color:var(--ink-soft);'}">${saldoDisplay}</div>
+          </div>
+        </div>
+      </div>
+      <div class="gauge-wrap">
+        <div class="gauge-track"><div class="gauge-fill" style="width:${usedPct}%;background:${gaugeColor};"></div></div>
+        <div class="gauge-caption"><span>${hasBudgetCur ? usedPct.toFixed(1)+'% do orçamento de '+monthLabel(cur)+' comprometido' : 'Defina o orçamento de '+monthLabel(cur)+' para acompanhar o saldo'}</span><span>${hasBudgetCur ? 'Orçamento: '+fmtCurrency(budgetVal) : ''}</span></div>
+      </div>
+      <div class="history-table-wrap">
+        <p class="form-title" style="margin-top:16px;">Histórico por mês</p>
+        <table class="history-mini">
+          <thead><tr><th>Mês</th><th>Orçamento</th><th>Recomposto (OK)</th><th>Saldo</th><th>Negociações</th></tr></thead>
+          <tbody>${historyRows}</tbody>
+        </table>
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+      <p class="form-title" style="margin:0;">Histórico de negociações</p>
+      <div class="total-filter-row">
+        <input type="text" id="search-input" class="filter-select" placeholder="🔎 buscar CI/cliente/negoc." value="${escapeAttr(fund.searchQuery||'')}" style="max-width:220px;width:220px;">
+        <select id="tot-mes-filter" class="filter-select">
+          <option value="ALL" ${fund.totalFilter.mes==='ALL'?'selected':''}>Todos os meses até agora</option>
+          ${months.map(m=>`<option value="${m}" ${fund.totalFilter.mes===m?'selected':''}>${monthLabel(m)}</option>`).join('')}
+        </select>
+        <select id="tot-status-filter" class="filter-select">
+          <option value="ALL" ${fund.totalFilter.status==='ALL'?'selected':''}>Todos os status</option>
+          ${STATUS_LIST.map(s=>`<option value="${s.v}" ${fund.totalFilter.status===s.v?'selected':''}>${s.l}</option>`).join('')}
+        </select>
+        <button class="primary small" id="btn-export-historico">⬇ Exportar Excel</button>
+      </div>
+    </div>
+
+    <div class="table-scroll">
+      <table>
+        <colgroup>
+          <col style="width:68px"><col style="width:80px"><col style="width:122px">
+          <col style="width:80px"><col style="width:118px"><col style="width:122px">
+          <col style="width:108px"><col style="width:70px"><col style="width:68px">
+          <col style="width:122px"><col style="width:104px"><col style="width:54px">
+        </colgroup>
+        <thead>
+          <tr>
+            <th>CI</th><th>Cliente</th><th>Data</th><th>Negociação</th>
+            <th>Vlr Pedido</th><th>Receita Líq.</th><th>Valor MC</th>
+            <th>MC Atual %</th><th>MC Alvo</th><th>Vlr Recompor</th>
+            <th>Status</th><th></th>
+          </tr>
+        </thead>
+        <tbody id="entries-body"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="4" id="tot-label-cell">TOTAL</td>
+            <td id="tot-pedido"></td>
+            <td id="tot-receita"></td>
+            <td id="tot-mc"></td>
+            <td id="tot-mcatual"></td>
+            <td id="tot-mcalvo"></td>
+            <td id="tot-recompor"></td>
+            <td colspan="2"></td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  `;
+
+  document.querySelectorAll('.stalled-link').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      fund.totalFilter = { mes: 'ALL', status: 'ALL' };
+      fund.searchQuery = btn.dataset.jump;
+      saveState();
+      renderRows();
+      const si = document.getElementById('search-input');
+      if(si) si.value = fund.searchQuery;
+      const mf = document.getElementById('tot-mes-filter');
+      if(mf) mf.value = 'ALL';
+      const sf = document.getElementById('tot-status-filter');
+      if(sf) sf.value = 'ALL';
+      const table = document.querySelector('.table-scroll');
+      if(table) table.scrollIntoView({behavior:'smooth', block:'center'});
+    });
+  });
+
+  document.getElementById('fund-name-input').onchange = (ev)=>{
+    fund.name = ev.target.value || 'Verba'; saveState(); renderTabs();
+  };
+  const budgetInputEl = document.getElementById('budget-input');
+  budgetInputEl.addEventListener('focus', ()=>{
+    budgetInputEl.value = fmtEditable(parseContabil(budgetInputEl.value));
+    budgetInputEl.select();
+  });
+  budgetInputEl.addEventListener('blur', ()=>{
+    if(!fund.budgets) fund.budgets = {};
+    fund.budgets[fund.currentMonth] = parseContabil(budgetInputEl.value);
+    saveState(); renderFund();
+  });
+  document.getElementById('month-input').onchange = (ev)=>{
+    const val = ev.target.value;
+    if(!val) return;
+    fund.currentMonth = val;
+    if(!fund.budgets) fund.budgets = {};
+    if(fund.budgets[val] === undefined) fund.budgets[val] = 0;
+    saveState(); renderFund();
+  };
+  const delBtn = document.getElementById('btn-del-fund');
+  if(delBtn){
+    delBtn.onclick = ()=>{
+      if(!confirm('Excluir a verba "'+fund.name+'" e todas as suas negociações?')) return;
+      // FIX: remember deleted seed funds so mergeNewSeedEntries() won't recreate
+      // them on the next load; without this the fund reappeared and the button
+      // looked like it "did nothing".
+      if(!state.deletedSeedNames) state.deletedSeedNames = [];
+      if(isSeedFundName(fund.name) && !state.deletedSeedNames.includes(fund.name)){
+        state.deletedSeedNames.push(fund.name);
+      }
+      state.funds = state.funds.filter(f=>f.id!==fund.id);
+      if(state.funds.length){
+        state.activeId = state.funds[0].id;
+      } else {
+        state.activeId = null;
+      }
+      saveState();
+      renderAll();
+      showToast('Verba excluída.');
+    };
+  }
+  document.getElementById('btn-add-entry').onclick = ()=>{
+    const pedido = Number(document.getElementById('f-pedido').value)||0;
+    const receita = Number(document.getElementById('f-receita').value)||0;
+    const mc = Number(document.getElementById('f-mc').value)||0;
+    const targetRaw = Number(document.getElementById('f-target').value)||0;
+    const entry = {
+      id: uid(),
+      ci: document.getElementById('f-ci').value,
+      cliente: document.getElementById('f-cliente').value,
+      data: document.getElementById('f-data').value,
+      negociacao: document.getElementById('f-negociacao').value,
+      valorPedido: pedido,
+      receitaLiquida: receita,
+      valorMC: mc,
+      mcRecomposta: targetRaw/100,
+      status: 'EM_PROCESSO',
+      changeLog: []
+    };
+    fund.entries.push(entry);
+    saveState();
+    renderFund();
+    renderRows();
+    showToast('Negociação adicionada.');
+  };
+
+  document.getElementById('search-input').addEventListener('input', (ev)=>{
+    fund.searchQuery = ev.target.value;
+    saveState(); renderRows();
+  });
+  document.getElementById('tot-mes-filter').onchange = (ev)=>{
+    fund.totalFilter.mes = ev.target.value;
+    saveState(); renderRows();
+  };
+  document.getElementById('tot-status-filter').onchange = (ev)=>{
+    fund.totalFilter.status = ev.target.value;
+    saveState(); renderRows();
+  };
+  document.getElementById('btn-export-historico').onclick = exportExcel;
+  document.getElementById('btn-export-quadro').onclick = ()=>exportQuadroVerba(fund);
+  document.getElementById('btn-print-quadro').onclick = ()=>exportFundSummaryPdf(fund);
+
+  renderRows();
+}
+
+function filteredEntries(fund){
+  if(!fund.totalFilter) fund.totalFilter = { mes: fund.currentMonth, status: 'OK' };
+  const { mes: mesFilter, status: statusFilter } = fund.totalFilter;
+  const q = (fund.searchQuery||'').trim().toLowerCase();
+  return fund.entries.filter(e=>{
+    const okMes = mesFilter==='ALL' || mesOf(e)===mesFilter;
+    const okStatus = statusFilter==='ALL' || e.status===statusFilter;
+    const okSearch = q==='' ||
+      String(e.ci||'').toLowerCase().includes(q) ||
+      String(e.cliente||'').toLowerCase().includes(q) ||
+      String(e.negociacao||'').toLowerCase().includes(q);
+    return okMes && okStatus && okSearch;
+  });
+}
+
+function renderRows(){
+  const fund = activeFund();
+  const body = document.getElementById('entries-body');
+  if(!body) return;
+  const visible = filteredEntries(fund);
+  if(fund.entries.length===0){
+    body.innerHTML = `<tr><td colspan="12" class="empty">Nenhuma negociação cadastrada ainda.</td></tr>`;
+  } else if(visible.length===0){
+    body.innerHTML = `<tr><td colspan="12" class="empty">Nenhuma negociação encontrada para o filtro selecionado.</td></tr>`;
+  } else {
+    const sorted = [...visible].sort((a,b)=> (b.data||'').localeCompare(a.data||''));
+    body.innerHTML = sorted.map(e=>{
+      const c = calcEntry(e);
+      const m = mesOf(e);
+      const isHist = m && m !== fund.currentMonth;
+      return `
+      <tr data-id="${e.id}" class="${isHist?'row-hist':''}">
+        <td><input data-f="ci" value="${escapeAttr(e.ci||'')}"></td>
+        <td><input data-f="cliente" value="${escapeAttr(e.cliente||'')}"></td>
+        <td>
+          <input data-f="data" type="date" value="${escapeAttr(e.data||'')}">
+          ${m ? `<div class="cell-month-tag">${monthLabel(m)}</div>` : ''}
+        </td>
+        <td><input data-f="negociacao" value="${escapeAttr(e.negociacao||'')}"></td>
+        <td><input data-f="valorPedido" data-type="currency" type="text" inputmode="decimal" value="${fmtContabil(e.valorPedido)}"></td>
+        <td><input data-f="receitaLiquida" data-type="currency" type="text" inputmode="decimal" value="${fmtContabil(e.receitaLiquida)}"></td>
+        <td><input data-f="valorMC" data-type="currency" type="text" inputmode="decimal" value="${fmtContabil(e.valorMC)}"></td>
+        <td><input class="mc-atual-input" data-f="mcAtualPct" data-type="percent" type="text" inputmode="decimal" value="${fmtPct(c.mcAtualPct)}" title="Editar recalcula o Valor MC (Receita Líquida × MC Atual %)"></td>
+        <td><input data-f="mcRecomposta" data-type="percent" type="text" inputmode="decimal" value="${fmtPct(e.mcRecomposta)}"></td>
+        <td class="computed">${fmtContabil(c.valorARecompor)}</td>
+        <td>
+          <select data-f="status" class="status-select st-${e.status}">
+            ${STATUS_LIST.map(s=>`<option value="${s.v}" ${s.v===e.status?'selected':''}>${s.l}</option>`).join('')}
+          </select>
+        </td>
+        <td style="display:flex;gap:2px;"><button class="row-log" data-log="${e.id}" title="Histórico de alterações">🕘</button><button class="row-del" data-del="${e.id}" title="Remover">✕</button></td>
+      </tr>`;
+    }).join('');
+  }
+  attachRowHandlers();
+  renderTotals();
+}
+
+const FIELD_LABELS = {
+  ci:'CI', cliente:'Cliente', data:'Data', negociacao:'Negociação',
+  valorPedido:'Valor Pedido', receitaLiquida:'Receita Líquida', valorMC:'Valor MC',
+  mcRecomposta:'MC Recomposta', status:'Status'
+};
+function recordChange(entry, field, oldVal, newVal){
+  if(oldVal === newVal) return;
+  if(!entry.changeLog) entry.changeLog = [];
+  entry.changeLog.push({ ts: new Date().toISOString(), field, from: oldVal, to: newVal });
+  if(entry.changeLog.length > 50) entry.changeLog.shift();
+}
+function formatLogValue(field, val){
+  if(val===undefined || val===null || val==='') return '—';
+  if(field==='valorPedido' || field==='receitaLiquida' || field==='valorMC') return fmtContabil(Number(val)||0);
+  if(field==='mcRecomposta') return fmtPct(Number(val)||0);
+  if(field==='status') return STATUS_LABEL[val] || val;
+  return String(val);
+}
+
+function attachRowHandlers(){
+  const fund = activeFund();
+  document.querySelectorAll('#entries-body tr').forEach(tr=>{
+    const id = tr.dataset.id;
+    if(!id) return;
+    const entry = fund.entries.find(e=>e.id===id);
+    tr.querySelectorAll('input, select').forEach(inp=>{
+      const field = inp.dataset.f;
+      if(inp.dataset.type === 'currency'){
+        inp.addEventListener('focus', ()=>{
+          inp.value = fmtEditable(parseContabil(inp.value));
+          inp.select();
+        });
+        inp.addEventListener('blur', ()=>{
+          const newVal = parseContabil(inp.value);
+          recordChange(entry, field, entry[field], newVal);
+          entry[field] = newVal;
+          saveState();
+          renderRows();
+          renderFundStatsOnly();
+        });
+        return;
+      }
+      if(inp.dataset.type === 'percent'){
+        inp.addEventListener('focus', ()=>{
+          inp.value = fmtPctEditable(parsePercent(inp.value));
+          inp.select();
+        });
+        if(field === 'mcAtualPct'){
+          inp.addEventListener('blur', ()=>{
+            const receita = Number(entry.receitaLiquida)||0;
+            const newPct = parsePercent(inp.value);
+            if(receita === 0){
+              showToast('Não é possível definir MC Atual % sem uma Receita Líquida informada.');
+              renderRows();
+              return;
+            }
+            const newValorMC = receita * newPct;
+            recordChange(entry, 'valorMC', entry.valorMC, newValorMC);
+            entry.valorMC = newValorMC;
+            saveState();
+            renderRows();
+            renderFundStatsOnly();
+          });
+          return;
+        }
+        inp.addEventListener('blur', ()=>{
+          const newVal = parsePercent(inp.value);
+          recordChange(entry, field, entry[field], newVal);
+          entry[field] = newVal;
+          saveState();
+          renderRows();
+          renderFundStatsOnly();
+        });
+        return;
+      }
+      inp.addEventListener('change', ()=>{
+        recordChange(entry, field, entry[field], inp.value);
+        entry[field] = inp.value;
+        saveState();
+        renderRows();
+        renderFundStatsOnly();
+      });
+    });
+    const delBtn = tr.querySelector('[data-del]');
+    if(delBtn){
+      delBtn.onclick = ()=>{
+        fund.entries = fund.entries.filter(e=>e.id!==id);
+        saveState();
+        renderFund();
+      };
+    }
+    const logBtn = tr.querySelector('[data-log]');
+    if(logBtn){
+      logBtn.onclick = ()=> showChangeLogModal(entry);
+    }
+  });
+}
+
+function renderFundStatsOnly(){
+  renderFund();
+}
+
+function showChangeLogModal(entry){
+  const overlay = document.getElementById('log-modal-overlay');
+  const body = document.getElementById('log-modal-body');
+  const title = document.getElementById('log-modal-title');
+  title.textContent = `Histórico — negociação ${entry.negociacao || entry.id}`;
+  const log = [...(entry.changeLog||[])].reverse();
+  if(log.length===0){
+    body.innerHTML = `<p style="color:var(--ink-soft);font-size:12.5px;">Nenhuma alteração registrada para esta negociação ainda.</p>`;
+  } else {
+    body.innerHTML = log.map(l=>{
+      const d = new Date(l.ts);
+      const when = d.toLocaleString('pt-BR');
+      return `<div class="log-entry">
+        <div class="log-when">${when}</div>
+        <div class="log-what"><b>${FIELD_LABELS[l.field]||l.field}</b>: ${formatLogValue(l.field,l.from)} → ${formatLogValue(l.field,l.to)}</div>
+      </div>`;
+    }).join('');
+  }
+  overlay.style.display = 'flex';
+}
+function hideChangeLogModal(){
+  document.getElementById('log-modal-overlay').style.display = 'none';
+}
+
+function renderTotals(){
+  const fund = activeFund();
+  const filtered = filteredEntries(fund);
+  const sum = (key, isComputed)=>{
+    return filtered.reduce((s,e)=>{
+      if(isComputed==='recompor') return s + calcEntry(e).valorARecompor;
+      if(isComputed==='mcatual') return s + calcEntry(e).mcAtualPct;
+      return s + (Number(e[key])||0);
+    },0);
+  };
+  const totPedido = document.getElementById('tot-pedido');
+  const totReceita = document.getElementById('tot-receita');
+  const totMc = document.getElementById('tot-mc');
+  const totMcAtual = document.getElementById('tot-mcatual');
+  const totMcAlvo = document.getElementById('tot-mcalvo');
+  const totRecompor = document.getElementById('tot-recompor');
+  if(totPedido){
+    const setVal = (el, val)=>{ el.textContent = fmtContabil(val); el.title = fmtContabil(val); };
+    setVal(totPedido, sum('valorPedido'));
+    setVal(totReceita, sum('receitaLiquida'));
+    setVal(totMc, sum('valorMC'));
+    if(totMcAtual) totMcAtual.textContent = fmtPct(sum(null,'mcatual'));
+    if(totMcAlvo) totMcAlvo.textContent = fmtPct(sum('mcRecomposta'));
+    setVal(totRecompor, sum(null,'recompor'));
+  }
+}
+
+function escapeAttr(s){
+  return String(s).replace(/"/g,'&quot;');
+}
+
+function renderAll(){
+  renderTabs();
+  renderFund();
+}
+
+// ---- Dashboard ----
+let currentView = 'verbas';
+let dashboardMonth = null;
+let dashboardFundId = 'ALL';
+let dashboardTrendFrom = null;
+let dashboardTrendTo = null;
+let dashboardTrendGranularity = 'month';
+
+const STATUS_COLOR = {
+  OK:'#1F6E5C', EM_PROCESSO:'#2E4C6D', REPROVADA:'#9B3A34', REINICIADA:'#B8862E',
+  SUBSTITUIDA:'#C9A227', EXPIRADO:'#8B948F', CANCELADO:'#5B6763', SEM_RECOMPOSICAO:'#A9B2A6'
+};
+
+function escapeXml(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function dashboardFunds(fundId){
+  return (fundId && fundId!=='ALL') ? state.funds.filter(f=>f.id===fundId) : state.funds;
+}
+
+function dashboardMonths(fundId){
+  const set = new Set();
+  dashboardFunds(fundId).forEach(f=> allMonthsOf(f).forEach(m=>{ if(m) set.add(m); }));
+  return Array.from(set).sort();
+}
+
+function defaultDashboardMonth(fundId){
+  const months = dashboardMonths(fundId);
+  if(months.length===0) return null;
+  const curMonths = dashboardFunds(fundId).map(f=>f.currentMonth).filter(Boolean).sort();
+  return curMonths.length ? curMonths[curMonths.length-1] : months[months.length-1];
+}
+
+function dashboardAggregate(month, fundId){
+  let budgetTotal=0, budgetKnown=false, comprometidoTotal=0, countTotal=0, countOK=0;
+  const perFund = [];
+  const statusCounts = {};
+  STATUS_LIST.forEach(s=>statusCounts[s.v]=0);
+  dashboardFunds(fundId).forEach(f=>{
+    const mt = monthTotals(f, month);
+    if(mt.hasBudget){ budgetTotal += mt.budget; budgetKnown = true; }
+    comprometidoTotal += mt.comprometido;
+    const inMonth = f.entries.filter(e=>mesOf(e)===month);
+    countTotal += inMonth.length;
+    inMonth.forEach(e=>{
+      statusCounts[e.status] = (statusCounts[e.status]||0)+1;
+      if(e.status==='OK') countOK++;
+    });
+    perFund.push({
+      name: f.name,
+      budget: mt.hasBudget ? mt.budget : null,
+      comprometido: mt.comprometido,
+      saldo: mt.hasBudget ? mt.saldo : null,
+      count: inMonth.length
+    });
+  });
+  const saldoTotal = budgetKnown ? (budgetTotal - comprometidoTotal) : null;
+  const approvalRate = countTotal>0 ? (countOK/countTotal*100) : 0;
+  return { budgetTotal, budgetKnown, comprometidoTotal, saldoTotal, countTotal, countOK, approvalRate, perFund, statusCounts };
+}
+
+function flatOkEntries(fundId){
+  const out = [];
+  dashboardFunds(fundId).forEach(f=>{
+    f.entries.forEach(e=>{
+      if(e.status!=='OK') return;
+      if(!e.data || !/^\d{4}-\d{2}-\d{2}$/.test(e.data)) return;
+      out.push({ date: e.data, value: calcEntry(e).valorARecompor });
+    });
+  });
+  return out;
+}
+
+function topClientsForMonth(month, fundId, n){
+  n = n||5;
+  const byClient = {};
+  dashboardFunds(fundId).forEach(f=>{
+    f.entries.filter(e=>mesOf(e)===month).forEach(e=>{
+      const key = e.cliente || '(sem código)';
+      byClient[key] = (byClient[key]||0) + calcEntry(e).valorARecompor;
+    });
+  });
+  return Object.entries(byClient)
+    .map(([cliente,total])=>({cliente,total}))
+    .filter(c=>c.total>0)
+    .sort((a,b)=>b.total-a.total)
+    .slice(0,n);
+}
+
+function quarterOf(ym){
+  const [y,m] = ym.split('-').map(Number);
+  return `${y}-T${Math.ceil(m/3)}`;
+}
+function yearOf(ym){
+  return ym.split('-')[0];
+}
+function isoWeekInfo(dateStr){
+  const d0 = new Date(dateStr+'T00:00:00');
+  const dayNr = (d0.getDay()+6)%7;
+  const monday = new Date(d0); monday.setDate(d0.getDate()-dayNr);
+
+  const d = new Date(Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()));
+  const dayNum = (d.getUTCDay()+6)%7;
+  d.setUTCDate(d.getUTCDate()-dayNum+3);
+  const firstThursday = new Date(Date.UTC(d.getUTCFullYear(),0,4));
+  const firstDayNum = (firstThursday.getUTCDay()+6)%7;
+  firstThursday.setUTCDate(firstThursday.getUTCDate()-firstDayNum+3);
+  const week = 1 + Math.round((d - firstThursday)/(7*86400000));
+
+  const key = `${d.getUTCFullYear()}-S${String(week).padStart(2,'0')}`;
+  const label = 'sem. '+monday.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+  return { key, label };
+}
+function buildTrendBuckets(entries, granularity){
+  const map = new Map();
+  entries.forEach(e=>{
+    let key, label;
+    if(granularity==='day'){
+      key = e.date;
+      label = new Date(e.date+'T00:00:00').toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'});
+    } else if(granularity==='week'){
+      const w = isoWeekInfo(e.date);
+      key = w.key; label = w.label;
+    } else if(granularity==='month'){
+      key = e.date.slice(0,7); label = monthLabel(key);
+    } else if(granularity==='quarter'){
+      key = quarterOf(e.date.slice(0,7)); label = key;
+    } else {
+      key = e.date.slice(0,4); label = key;
+    }
+    if(!map.has(key)) map.set(key, {sum:0, label});
+    map.get(key).sum += e.value;
+  });
+  return Array.from(map.entries())
+    .sort((a,b)=> a[0]<b[0] ? -1 : a[0]>b[0] ? 1 : 0)
+    .map(([key,b])=>({key, label:b.label, value:b.sum}));
+}
+
+function getThemeColors(){
+  const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+  return dark
+    ? { text:'#E9EDE7', textSoft:'#95A39C', grid:'#3A4844', emptyRing:'#26302D', info:'#7FB0D6', ok:'#57C4A2' }
+    : { text:'#16211F', textSoft:'#516058', grid:'#DAE1D6', emptyRing:'#E4E7E2', info:'#2E4C6D', ok:'#1F6E5C' };
+}
+
+function donutSvg(comprometido, saldo, hasBudget){
+  const C = getThemeColors();
+  const size=180, cx=90, cy=90, r=64, sw=24;
+  const circ = 2*Math.PI*r;
+  if(!hasBudget || (comprometido+ (saldo||0))<=0){
+    return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
+      <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${C.emptyRing}" stroke-width="${sw}"/>
+      <text x="${cx}" y="${cy-2}" text-anchor="middle" font-size="12" fill="${C.textSoft}">sem</text>
+      <text x="${cx}" y="${cy+14}" text-anchor="middle" font-size="12" fill="${C.textSoft}">orçamento</text>
+    </svg>`;
+  }
+  const total = comprometido + Math.max(0, saldo);
+  const compPct = total>0 ? comprometido/total : 0;
+  const compLen = circ*compPct;
+  let ringColor = C.ok;
+  const usedPct = compPct*100;
+  if(usedPct>=70 && usedPct<90) ringColor = '#B8862E';
+  if(usedPct>=90) ringColor = '#9B3A34';
+  return `<svg viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${C.emptyRing}" stroke-width="${sw}"/>
+    <circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${ringColor}" stroke-width="${sw}"
+      stroke-dasharray="${compLen} ${circ-compLen}" stroke-dashoffset="${circ*0.25}"
+      transform="rotate(-90 ${cx} ${cy})" stroke-linecap="butt"/>
+    <text x="${cx}" y="${cy-4}" text-anchor="middle" font-size="22" font-weight="700" fill="${C.text}">${usedPct.toFixed(0)}%</text>
+    <text x="${cx}" y="${cy+16}" text-anchor="middle" font-size="11" fill="${C.textSoft}">comprometido</text>
+  </svg>`;
+}
+
+function hBarChartSvg(items, opts){
+  opts = opts||{};
+  const C = getThemeColors();
+  if(!items || items.length===0){
+    return `<div class="chart-empty">Sem dados para exibir.</div>`;
+  }
+  const width=520, rowH=34, padL=140, padR=70, padT=10, padB=10;
+  const height = padT+padB+items.length*rowH;
+  const maxVal = Math.max(...items.map(i=>Math.abs(i.value)), 1);
+  const chartW = width - padL - padR;
+  const rows = items.map((it,idx)=>{
+    const y = padT + idx*rowH;
+    const barLen = Math.abs(it.value)/maxVal*chartW;
+    const color = it.color || C.info;
+    const label = escapeXml(it.label);
+    const valTxt = opts.fmt ? opts.fmt(it.value) : fmtCurrency(it.value);
+    return `
+      <text x="${padL-10}" y="${y+rowH/2+4}" text-anchor="end" font-size="11.5" fill="${C.text}">${label}</text>
+      <rect x="${padL}" y="${y+6}" width="${Math.max(1,barLen)}" height="${rowH-16}" rx="3" fill="${color}"/>
+      <text x="${padL+barLen+8}" y="${y+rowH/2+4}" font-size="11" fill="${C.textSoft}">${valTxt}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="xMinYMin meet">${rows}</svg>`;
+}
+
+function trendLineSvg(buckets){
+  const C = getThemeColors();
+  if(!buckets || buckets.length===0){
+    return `<div class="chart-empty">Sem negociações aprovadas (status OK) no período.</div>`;
+  }
+  const width=760, height=280, padL=70, padR=24, padT=24, padB=52;
+  const chartW = width-padL-padR, chartH = height-padT-padB;
+  const maxVal = Math.max(...buckets.map(b=>b.value), 1);
+  const n = buckets.length;
+  const stepX = n>1 ? chartW/(n-1) : 0;
+  const x = i => padL + (n>1 ? i*stepX : chartW/2);
+  const y = v => padT + chartH - (v/maxVal)*chartH;
+
+  const gridN = 4;
+  let grid='';
+  for(let g=0; g<=gridN; g++){
+    const gv = maxVal*g/gridN;
+    const gy = y(gv);
+    grid += `<line x1="${padL}" y1="${gy}" x2="${width-padR}" y2="${gy}" stroke="${C.grid}" stroke-width="1"/>
+      <text x="${padL-8}" y="${gy+4}" text-anchor="end" font-size="10" fill="${C.textSoft}">${fmtCompact(gv)}</text>`;
+  }
+  const linePts = buckets.map((b,i)=>`${x(i)},${y(b.value)}`).join(' ');
+  const areaPts = `${padL},${padT+chartH} ${linePts} ${x(n-1)},${padT+chartH}`;
+  const dots = buckets.map((b,i)=>`<circle cx="${x(i)}" cy="${y(b.value)}" r="3.5" fill="${C.ok}"/>
+    <text x="${x(i)}" y="${y(b.value)-9}" text-anchor="middle" font-size="9.5" fill="${C.text}">${fmtCompact(b.value)}</text>`).join('');
+  const skip = Math.ceil(n/12);
+  const labels = buckets.map((b,i)=> (i%skip===0||i===n-1) ? `<text x="${x(i)}" y="${height-padB+18}" text-anchor="middle" font-size="10" fill="${C.textSoft}">${escapeXml(b.label)}</text>` : '').join('');
+  return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="${height}" preserveAspectRatio="xMinYMin meet">
+    ${grid}
+    <polygon points="${areaPts}" fill="${C.ok}" opacity="0.10"/>
+    <polyline points="${linePts}" fill="none" stroke="${C.ok}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+    ${dots}
+    ${labels}
+  </svg>`;
+}
+
+function fmtCompact(v){
+  const abs = Math.abs(v);
+  if(abs>=1e6) return 'R$ '+(v/1e6).toFixed(1).replace('.',',')+'M';
+  if(abs>=1e3) return 'R$ '+(v/1e3).toFixed(1).replace('.',',')+'k';
+  return fmtCurrency(v);
+}
+
+function renderDashboard(){
+  const view = document.getElementById('dashboard-view');
+  if(!view) return;
+  if(state.funds.length===0){
+    view.innerHTML = `<div class="empty">Cadastre ao menos uma verba para visualizar o dashboard.</div>`;
+    return;
+  }
+  if(dashboardFundId!=='ALL' && !state.funds.some(f=>f.id===dashboardFundId)) dashboardFundId='ALL';
+  const months = dashboardMonths(dashboardFundId);
+  if(!dashboardMonth || !months.includes(dashboardMonth)){
+    dashboardMonth = defaultDashboardMonth(dashboardFundId) || (months.length?months[months.length-1]:null);
+  }
+
+  const agg = dashboardMonth ? dashboardAggregate(dashboardMonth, dashboardFundId) : null;
+
+  const okAll = flatOkEntries(dashboardFundId);
+  const okDates = okAll.map(e=>e.date).sort();
+  if(okDates.length){
+    if(!dashboardTrendFrom || dashboardTrendFrom<okDates[0] || dashboardTrendFrom>okDates[okDates.length-1]) dashboardTrendFrom = okDates[0];
+    if(!dashboardTrendTo || dashboardTrendTo>okDates[okDates.length-1] || dashboardTrendTo<okDates[0]) dashboardTrendTo = okDates[okDates.length-1];
+  }
+  const trendEntries = okAll.filter(e=> (!dashboardTrendFrom||e.date>=dashboardTrendFrom) && (!dashboardTrendTo||e.date<=dashboardTrendTo));
+  const buckets = buildTrendBuckets(trendEntries, dashboardTrendGranularity);
+  const trendTotal = trendEntries.reduce((s,e)=>s+e.value,0);
+
+  const fundOptions = `<option value="ALL" ${dashboardFundId==='ALL'?'selected':''}>Todas as verbas</option>` +
+    state.funds.map(f=>`<option value="${f.id}" ${dashboardFundId===f.id?'selected':''}>${escapeXml(f.name)}</option>`).join('');
+  const monthOptions = months.map(m=>`<option value="${m}" ${dashboardMonth===m?'selected':''}>${monthLabel(m)}</option>`).join('') || `<option>—</option>`;
+
+  const kpiBudget = agg && agg.budgetKnown ? fmtCurrency(agg.budgetTotal) : '—';
+  const kpiComp = agg ? fmtCurrency(agg.comprometidoTotal) : '—';
+  const kpiSaldo = agg && agg.saldoTotal!==null ? fmtCurrency(agg.saldoTotal) : '—';
+  const saldoKpiClass = agg && agg.saldoTotal!==null ? (agg.saldoTotal<0?'kpi-bad':'kpi-ok') : '';
+  const kpiRate = agg ? agg.approvalRate.toFixed(0)+'%' : '—';
+
+  const perFundBars = agg ? agg.perFund
+    .filter(f=>f.comprometido>0 || (f.count>0))
+    .sort((a,b)=>b.comprometido-a.comprometido)
+    .map(f=>({label:f.name, value:f.comprometido})) : [];
+  const topClients = dashboardMonth ? topClientsForMonth(dashboardMonth, dashboardFundId, 6)
+    .map(c=>({label:c.cliente, value:c.total})) : [];
+
+  const statusItems = agg ? STATUS_LIST
+    .map(s=>({label:s.l, value:agg.statusCounts[s.v]||0, color:STATUS_COLOR[s.v]}))
+    .filter(i=>i.value>0) : [];
+
+  const granButtons = [['day','Dia'],['week','Semana'],['month','Mês'],['quarter','Trimestre'],['year','Ano']]
+    .map(([v,l])=>`<button class="gran-btn ${dashboardTrendGranularity===v?'active':''}" data-gran="${v}">${l}</button>`).join('');
+
+  view.innerHTML = `
+    <div class="dash-controls">
+      <div class="field"><label>Verba</label><select id="dash-fund" class="filter-select">${fundOptions}</select></div>
+      <div class="field"><label>Mês de referência</label><select id="dash-month" class="filter-select">${monthOptions}</select></div>
+      <button class="ghost small" id="btn-export-dashboard">⬇ Exportar dashboard (Excel)</button>
+    </div>
+
+    <div class="kpi-grid">
+      <div class="kpi-card"><span class="kpi-label">Orçamento do mês</span><span class="kpi-value">${kpiBudget}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Recomposto (OK)</span><span class="kpi-value">${kpiComp}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Saldo disponível</span><span class="kpi-value ${saldoKpiClass}">${kpiSaldo}</span></div>
+      <div class="kpi-card"><span class="kpi-label">Taxa de aprovação</span><span class="kpi-value">${kpiRate}</span><span class="kpi-sub">${agg?agg.countOK+' de '+agg.countTotal+' negociações':''}</span></div>
+    </div>
+
+    <div class="dash-row">
+      <div class="dash-panel dash-panel-donut">
+        <p class="panel-title">Consumo do orçamento — ${dashboardMonth?monthLabel(dashboardMonth):'—'}</p>
+        <div class="donut-wrap">${agg?donutSvg(agg.comprometidoTotal, agg.saldoTotal, agg.budgetKnown):''}</div>
+      </div>
+      <div class="dash-panel">
+        <p class="panel-title">Recomposto por verba</p>
+        ${hBarChartSvg(perFundBars)}
+      </div>
+    </div>
+
+    <div class="dash-row">
+      <div class="dash-panel">
+        <p class="panel-title">Top clientes — ${dashboardMonth?monthLabel(dashboardMonth):'—'}</p>
+        ${hBarChartSvg(topClients)}
+      </div>
+      <div class="dash-panel">
+        <p class="panel-title">Negociações por status</p>
+        ${hBarChartSvg(statusItems, {fmt:v=>String(Math.round(v))})}
+      </div>
+    </div>
+
+    <div class="dash-panel">
+      <div class="trend-head">
+        <p class="panel-title" style="margin:0;">Evolução do valor recomposto (status OK) — <b>${fmtCurrency(trendTotal)}</b> no período</p>
+        <div class="gran-group">${granButtons}</div>
+      </div>
+      <div class="trend-range">
+        <div class="field"><label>De</label><input type="date" id="trend-from" value="${dashboardTrendFrom||''}"></div>
+        <div class="field"><label>Até</label><input type="date" id="trend-to" value="${dashboardTrendTo||''}"></div>
+      </div>
+      ${trendLineSvg(buckets)}
+    </div>
+  `;
+
+  document.getElementById('dash-fund').onchange = (ev)=>{ dashboardFundId = ev.target.value; dashboardMonth=null; renderDashboard(); };
+  document.getElementById('dash-month').onchange = (ev)=>{ dashboardMonth = ev.target.value; renderDashboard(); };
+  const tf = document.getElementById('trend-from');
+  const tt = document.getElementById('trend-to');
+  if(tf) tf.onchange = (ev)=>{ dashboardTrendFrom = ev.target.value; renderDashboard(); };
+  if(tt) tt.onchange = (ev)=>{ dashboardTrendTo = ev.target.value; renderDashboard(); };
+  document.querySelectorAll('.gran-btn').forEach(b=>{
+    b.onclick = ()=>{ dashboardTrendGranularity = b.dataset.gran; renderDashboard(); };
+  });
+  const expBtn = document.getElementById('btn-export-dashboard');
+  if(expBtn) expBtn.onclick = exportDashboardExcel;
+}
+
+// ---- Exportações ----
+function hasXLSX(){ return typeof XLSX !== 'undefined'; }
+function getJsPDF(){
+  if(typeof window.jspdf !== 'undefined' && window.jspdf.jsPDF) return window.jspdf.jsPDF;
+  if(typeof jsPDF !== 'undefined') return jsPDF;
+  return null;
+}
+function sanitizeSheetName(name){
+  return String(name||'Planilha').replace(/[\\/?*\[\]:]/g,' ').slice(0,31) || 'Planilha';
+}
+
+function exportExcel(){
+  if(!hasXLSX()){ showToast('Biblioteca de Excel indisponível (sem conexão).'); return; }
+  const fund = activeFund();
+  if(!fund) return;
+  const rows = filteredEntries(fund).map(e=>{
+    const c = calcEntry(e);
+    return {
+      'CI': e.ci||'',
+      'Cliente': e.cliente||'',
+      'Data': e.data||'',
+      'Mês': mesOf(e)? monthLabel(mesOf(e)) : '',
+      'Negociação': e.negociacao||'',
+      'Valor Pedido': Number(e.valorPedido)||0,
+      'Receita Líquida': Number(e.receitaLiquida)||0,
+      'Valor MC': Number(e.valorMC)||0,
+      'MC Atual %': Number((c.mcAtualPct*100).toFixed(2)),
+      'MC Alvo %': Number(((Number(e.mcRecomposta)||0)*100).toFixed(2)),
+      'Valor a Recompor': c.valorARecompor,
+      'Status': STATUS_LABEL[e.status]||e.status
+    };
+  });
+  if(rows.length===0){ showToast('Nenhuma negociação para exportar com o filtro atual.'); return; }
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, sanitizeSheetName(fund.name));
+  XLSX.writeFile(wb, `historico-${slugify(fund.name)}.xlsx`);
+  showToast('Excel exportado.');
+}
+
+function exportQuadroVerba(fund){
+  if(!hasXLSX()){ showToast('Biblioteca de Excel indisponível (sem conexão).'); return; }
+  const wb = XLSX.utils.book_new();
+  const months = allMonthsOf(fund);
+  const resumo = months.map(m=>{
+    const mt = monthTotals(fund, m);
+    return {
+      'Mês': monthLabel(m),
+      'Orçamento': mt.hasBudget? mt.budget : '',
+      'Recomposto (OK)': mt.comprometido,
+      'Saldo': mt.hasBudget? mt.saldo : '',
+      'Negociações': mt.count
+    };
+  });
+  const wsResumo = XLSX.utils.json_to_sheet(resumo.length?resumo:[{'Mês':'—'}]);
+  XLSX.utils.book_append_sheet(wb, wsResumo, 'Resumo mensal');
+  const det = fund.entries.map(e=>{
+    const c = calcEntry(e);
+    return {
+      'CI': e.ci||'', 'Cliente': e.cliente||'', 'Data': e.data||'',
+      'Mês': mesOf(e)? monthLabel(mesOf(e)) : '', 'Negociação': e.negociacao||'',
+      'Valor Pedido': Number(e.valorPedido)||0, 'Receita Líquida': Number(e.receitaLiquida)||0,
+      'Valor MC': Number(e.valorMC)||0, 'MC Atual %': Number((c.mcAtualPct*100).toFixed(2)),
+      'MC Alvo %': Number(((Number(e.mcRecomposta)||0)*100).toFixed(2)),
+      'Valor a Recompor': c.valorARecompor, 'Status': STATUS_LABEL[e.status]||e.status
+    };
+  });
+  const wsDet = XLSX.utils.json_to_sheet(det.length?det:[{'CI':'—'}]);
+  XLSX.utils.book_append_sheet(wb, wsDet, 'Negociações');
+  XLSX.writeFile(wb, `quadro-${slugify(fund.name)}.xlsx`);
+  showToast('Quadro da verba exportado.');
+}
+
+function exportDashboardExcel(){
+  if(!hasXLSX()){ showToast('Biblioteca de Excel indisponível (sem conexão).'); return; }
+  if(!dashboardMonth){ showToast('Sem dados para exportar.'); return; }
+  const agg = dashboardAggregate(dashboardMonth, dashboardFundId);
+  const wb = XLSX.utils.book_new();
+  const kpis = [
+    {'Indicador':'Mês de referência','Valor': monthLabel(dashboardMonth)},
+    {'Indicador':'Verba','Valor': dashboardFundId==='ALL'?'Todas as verbas':(state.funds.find(f=>f.id===dashboardFundId)||{}).name||''},
+    {'Indicador':'Orçamento do mês','Valor': agg.budgetKnown?agg.budgetTotal:''},
+    {'Indicador':'Recomposto (OK)','Valor': agg.comprometidoTotal},
+    {'Indicador':'Saldo disponível','Valor': agg.saldoTotal!==null?agg.saldoTotal:''},
+    {'Indicador':'Negociações (total)','Valor': agg.countTotal},
+    {'Indicador':'Negociações OK','Valor': agg.countOK},
+    {'Indicador':'Taxa de aprovação (%)','Valor': Number(agg.approvalRate.toFixed(1))}
+  ];
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(kpis), 'KPIs');
+  const perFund = agg.perFund.map(f=>({
+    'Verba': f.name, 'Orçamento': f.budget!==null?f.budget:'',
+    'Recomposto (OK)': f.comprometido, 'Saldo': f.saldo!==null?f.saldo:'', 'Negociações': f.count
+  }));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(perFund.length?perFund:[{'Verba':'—'}]), 'Por verba');
+  const top = topClientsForMonth(dashboardMonth, dashboardFundId, 50).map(c=>({'Cliente':c.cliente,'Valor Recomposto':c.total}));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(top.length?top:[{'Cliente':'—'}]), 'Top clientes');
+  const st = STATUS_LIST.map(s=>({'Status':s.l,'Quantidade':agg.statusCounts[s.v]||0}));
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(st), 'Por status');
+  XLSX.writeFile(wb, `dashboard-${dashboardMonth}.xlsx`);
+  showToast('Dashboard exportado.');
+}
+
+function exportFundSummaryPdf(fund){
+  const JsPDF = getJsPDF();
+  if(!JsPDF){ showToast('Biblioteca de PDF indisponível (sem conexão).'); return; }
+  const doc = new JsPDF({ orientation:'portrait', unit:'pt', format:'a4' });
+  const cur = fund.currentMonth;
+  const t = monthTotals(fund, cur);
+  const marginX = 40;
+  let y = 48;
+  doc.setFontSize(16); doc.setTextColor(22,33,31);
+  doc.text('Recomposição de Margem — Resumo da Verba', marginX, y);
+  y += 22;
+  doc.setFontSize(11); doc.setTextColor(80,96,88);
+  doc.text(`Verba: ${fund.name}`, marginX, y); y+=15;
+  doc.text(`Mês de referência: ${monthLabel(cur)}`, marginX, y); y+=15;
+  doc.text(`Emitido em: ${new Date().toLocaleString('pt-BR')}`, marginX, y); y+=22;
+
+  doc.setFontSize(11); doc.setTextColor(22,33,31);
+  const kpiLines = [
+    ['Orçamento do mês', t.hasBudget? fmtCurrency(t.budget) : 'não definido'],
+    ['Recomposto no mês (OK)', fmtCurrency(t.comprometido)],
+    ['Saldo disponível', t.hasBudget? fmtCurrency(t.saldo) : '—'],
+    ['Negociações no mês', String(t.count)]
+  ];
+  if(doc.autoTable){
+    doc.autoTable({
+      startY: y, margin:{left:marginX, right:marginX},
+      head:[['Indicador','Valor']], body:kpiLines,
+      theme:'grid', headStyles:{fillColor:[31,110,92]}, styles:{fontSize:10}
+    });
+    y = doc.lastAutoTable.finalY + 20;
+  }
+
+  const histBody = allMonthsOf(fund).map(m=>{
+    const mt = monthTotals(fund, m);
+    return [monthLabel(m), mt.hasBudget?fmtCurrency(mt.budget):'—', fmtCurrency(mt.comprometido), mt.hasBudget?fmtCurrency(mt.saldo):'—', String(mt.count)];
+  });
+  if(doc.autoTable && histBody.length){
+    doc.setFontSize(12); doc.text('Histórico por mês', marginX, y); y+=8;
+    doc.autoTable({
+      startY: y, margin:{left:marginX, right:marginX},
+      head:[['Mês','Orçamento','Recomposto (OK)','Saldo','Negoc.']], body:histBody,
+      theme:'striped', headStyles:{fillColor:[46,76,109]}, styles:{fontSize:9}
+    });
+    y = doc.lastAutoTable.finalY + 20;
+  }
+
+  const entriesCur = fund.entries.filter(e=>mesOf(e)===cur);
+  const detBody = entriesCur.map(e=>{
+    const c = calcEntry(e);
+    return [e.ci||'', e.cliente||'', e.negociacao||'', fmtCurrency(c.valorARecompor), STATUS_LABEL[e.status]||e.status];
+  });
+  if(doc.autoTable && detBody.length){
+    doc.setFontSize(12); doc.text(`Negociações — ${monthLabel(cur)}`, marginX, y); y+=8;
+    doc.autoTable({
+      startY: y, margin:{left:marginX, right:marginX},
+      head:[['CI','Cliente','Negociação','A recompor','Status']], body:detBody,
+      theme:'grid', headStyles:{fillColor:[31,110,92]}, styles:{fontSize:9}
+    });
+  }
+  doc.save(`resumo-${slugify(fund.name)}.pdf`);
+  showToast('PDF gerado.');
+}
+
+function exportJSON(){
+  const data = JSON.stringify(state, null, 2);
+  const blob = new Blob([data], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = `backup-recomposicao-${todayISO()}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+  showToast('Backup JSON gerado.');
+}
+
+function importJSON(file){
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    try{
+      const parsed = JSON.parse(reader.result);
+      if(!parsed || !Array.isArray(parsed.funds)) throw new Error('formato inválido');
+      state = parsed;
+      if(!Array.isArray(state.deletedSeedNames)) state.deletedSeedNames = [];
+      if(!state.activeId && state.funds.length) state.activeId = state.funds[0].id;
+      saveState();
+      renderAll();
+      if(currentView==='dashboard') renderDashboard();
+      showToast('Backup importado.');
+    }catch(err){
+      showToast('Arquivo inválido: '+err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function slugify(s){
+  return String(s||'verba').toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'') || 'verba';
+}
+
+// ---- Tema ----
+function applyTheme(theme){
+  document.documentElement.setAttribute('data-theme', theme);
+  const btn = document.getElementById('btn-theme-toggle');
+  if(btn) btn.textContent = theme==='dark' ? '☀️ Modo claro' : '🌙 Modo escuro';
+  try{ localStorage.setItem('recomp-theme', theme); }catch(e){}
+}
+function initTheme(){
+  let theme = 'light';
+  try{ theme = localStorage.getItem('recomp-theme') || 'light'; }catch(e){}
+  applyTheme(theme);
+}
+function toggleTheme(){
+  const cur = document.documentElement.getAttribute('data-theme')==='dark' ? 'dark' : 'light';
+  applyTheme(cur==='dark'?'light':'dark');
+  if(currentView==='dashboard') renderDashboard();
+}
+
+// ---- Navegação de views ----
+function switchView(view){
+  currentView = view;
+  const verbasView = document.getElementById('verbas-view');
+  const dashView = document.getElementById('dashboard-view');
+  document.querySelectorAll('.view-btn').forEach(b=>{
+    b.classList.toggle('active', b.dataset.view===view);
+  });
+  if(view==='dashboard'){
+    verbasView.style.display = 'none';
+    dashView.style.display = '';
+    renderDashboard();
+  } else {
+    verbasView.style.display = '';
+    dashView.style.display = 'none';
+    renderFund();
+  }
+}
+
+// ---- Inicialização ----
+async function init(){
+  initTheme();
+  await loadState();
+  mergeNewSeedEntries();
+  saveState();
+
+  document.getElementById('btn-theme-toggle').addEventListener('click', toggleTheme);
+
+  document.querySelectorAll('.view-btn').forEach(b=>{
+    b.addEventListener('click', ()=> switchView(b.dataset.view));
+  });
+
+  const bkExp = document.getElementById('btn-backup-export');
+  const bkImp = document.getElementById('btn-backup-import');
+  const bkInput = document.getElementById('backup-file-input');
+  if(bkExp){ bkExp.style.display=''; bkExp.addEventListener('click', exportJSON); }
+  if(bkImp && bkInput){
+    bkImp.style.display='';
+    bkImp.addEventListener('click', ()=> bkInput.click());
+    bkInput.addEventListener('change', (ev)=>{
+      const file = ev.target.files && ev.target.files[0];
+      importJSON(file);
+      ev.target.value = '';
+    });
+  }
+
+  renderAll();
+}
+init();
+
+</script>
+</body>
+</html>
